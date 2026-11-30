@@ -143,7 +143,8 @@ def patch_based_denoising(
         convergent_iterates_variant=convergent_iterates_variant,
     )
 
-    # compute the denoised patches, add the mean back and put patches back into image
+    # compute the denoised patches, add back the mean and reassemble the image by also accounting
+    # possible patch-overlaps
     (opt_patches,) = dictionary_op(opt_sparse_coefficients)
     (opt_img_tensor,) = patch_op.adjoint(opt_patches + patches_average)
     (ones_patches,) = patch_op(torch.ones_like(padded_img_tensor))
