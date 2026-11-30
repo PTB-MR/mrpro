@@ -89,3 +89,20 @@ def test_padding_prevents_nan_at_uncovered_pixels(
     )
     assert not denoised.isnan().any()
     torch.testing.assert_close(denoised, image)
+
+
+@pytest.mark.cuda
+def test_patch_based_denoising_cuda(idata_single_coil: IData) -> None:
+    """Test denoising on CUDA device."""
+    rng = RandomGenerator(seed=0)
+    image = IData(idata_single_coil.data + rng.rand_like(idata_single_coil.data), idata_single_coil.header)
+    dictionary_op = FastFourierOp(dim=(-2, -1)).H
+    denoised = patch_based_denoising(
+        image.cuda(),
+        dictionary_op.cuda(),
+        patch_dim=(-2, -1),
+        patch_size=(8, 8),
+        stride=(6, 6),
+        regularization_weight=0.0,
+    )
+    assert denoised.is_cuda
