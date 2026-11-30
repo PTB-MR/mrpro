@@ -73,6 +73,10 @@ def patch_based_denoising(
     counts for the overlap of the patches. The minimization problem for sparse coefficients :math:`\gamma_j^*`
     is solved with the Proximal Gradient Descent (PGD) algorithm.
 
+    Note: The noisy image idata determines on which device the algorithm will be run. This means that, for example, if
+    idata is on the cpu and dictionary_op on the gpu, dictionary_op will be transferred (in-place) to the cpu.
+    The denoised image will also be on the device specified by idata.
+
     Parameters
     ----------
     idata
@@ -100,6 +104,9 @@ def patch_based_denoising(
         the denoised image.
     """
     img_tensor = idata if isinstance(idata, torch.Tensor) else idata.data
+    device = img_tensor.device
+
+    dictionary_op = dictionary_op.to(device)
     patch_op = PatchOp(
         patch_size=patch_size,
         stride=stride,

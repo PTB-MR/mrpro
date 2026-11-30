@@ -1,10 +1,12 @@
 """Tests for patch-based dictionary denoising."""
 
+import itertools
+
 import pytest
 import torch
 from mrpro.algorithms.denoiser import patch_based_denoising
 from mrpro.data import IData
-from mrpro.operators import FastFourierOp
+from mrpro.operators import FastFourierOp, SynthesisDictionaryOp
 from mrpro.utils import RandomGenerator
 from tests.helper import relative_image_difference
 
@@ -92,17 +94,31 @@ def test_padding_prevents_nan_at_uncovered_pixels(
 
 
 @pytest.mark.cuda
-def test_patch_based_denoising_cuda(idata_single_coil: IData) -> None:
-    """Test denoising on CUDA device."""
+@pytest.mark.parametrize(
+    ('image_device', 'dictionary_device'),
+    list(itertools.product(('cpu', 'cuda'), repeat=2)),
+)
+def test_different_device_combinations(idata_single_coil: IData, image_device: str, dictionary_device: str) -> None:
+    """Test that the noisy image determines the device to run the algorithm on."""
     rng = RandomGenerator(seed=0)
-    image = IData(idata_single_coil.data + rng.rand_like(idata_single_coil.data), idata_single_coil.header)
-    dictionary_op = FastFourierOp(dim=(-2, -1)).H
+    noisy = IData(idata_single_coil.data + rng.rand_like(idata_single_coil.data), idata_single_coil.header).to(
+        image_device
+    )
+
+    dictionary = rng.complex64_tensor(size=(16, 8, 8))
+    dictionary_op = SynthesisDictionaryOp(dictionary, dim=(-2, -1)).to(dictionary_device)
+
     denoised = patch_based_denoising(
-        image.cuda(),
-        dictionary_op.cuda(),
+        noisy,
+        dictionary_op,
         patch_dim=(-2, -1),
         patch_size=(8, 8),
         stride=(6, 6),
         regularization_weight=0.0,
+        max_iterations=1,
     )
-    assert denoised.is_cuda
+
+    if noisy.is_cuda:
+        assert denoised.is_cuda
+    else:
+        assert not denoised.is_cuda
