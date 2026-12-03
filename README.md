@@ -126,3 +126,6 @@ Please also look at our [contributor guide](https://ptb-mr.github.io/mrpro/contr
 
 > [!NOTE]  
 > There are a few things which cannot be modified as "fork and pull requests" such as modifications of the docker images. If you think something needs to be changed there, please open up an issue first.
+
+## Acknowledgments
+This work was supported by project 22HLT02 A4IM, which has received funding from the European Partnership on Metrology, co-financed from the European Union’s Horizon Europe Research and Innovation Programme and by the Participating States; and by the Deutsche Forschungsgemeinschaft (DFG, German Research Foundation) – Project number: 372486779 – SFB 1340, subproject C03.
