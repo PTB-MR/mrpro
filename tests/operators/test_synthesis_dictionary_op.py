@@ -113,6 +113,18 @@ def test_correlation_matrix_synthesis_dicitionary_op() -> None:
     torch.testing.assert_close(correlation_matrix.diag().abs(), ones_tensor)
 
 
+@pytest.mark.parametrize('dtype_coefficients', [torch.complex64, torch.float32])
+@pytest.mark.parametrize('dtype_dictionary', [torch.complex64, torch.float32])
+def test_synthesis_dictionary_mixed_dtypes(dtype_coefficients: torch.dtype, dtype_dictionary: torch.dtype) -> None:
+    """Test that SynthesisDictionaryOp works with mixed dtypes."""
+    dictionary = torch.randn(16, 4, 4, dtype=dtype_dictionary)
+    coefficients = torch.randn(16, 16, dtype=dtype_coefficients)
+    synthesis_op = SynthesisDictionaryOp(dictionary, dim=(-2, -1))
+    (patches,) = synthesis_op(coefficients)
+    dtype = torch.promote_types(dictionary.dtype, coefficients.dtype)
+    assert patches.dtype == dtype
+
+
 @pytest.mark.cuda
 def test_synthesis_dictionary_op_cuda() -> None:
     """Test SynthesisDictionaryOp works with CUDA devices."""
