@@ -85,7 +85,7 @@ Full example: <https://github.com/PTB-MR/mrpro/blob/main/examples/scripts/compar
 
 ### If you find MRpro useful, please consider citing our work
 
-F. F. Zimmermann\*, P. Schuenke\*, C. S. Aigner, B. A. Bernhardt, M. Guastini, J. Hammacher, H. Herthum, N. Jaitner, A. Kofler, L. Lunin, S. Martin, C. Redshaw Kranich, J. Schattenfroh, D. Schote, Y. Wu, and C. Kolbitsch, **"MRpro: open framework for model-based, learned, and quantitative MR imaging — application to low-field MRI"**, *NMR in Biomedicine*, 2026 (\*equal contribution). [![DOI](https://img.shields.io/badge/DOI-10.1002%2Fnbm.70405-blue)](https://doi.org/10.1002/nbm.70405) [![BibTeX](https://img.shields.io/badge/BibTeX-lightgrey)](https://api.crossref.org/works/10.1002/nbm.70405/transform/application/x-bibtex)
+F. F. Zimmermann\*, P. Schuenke\*, C. S. Aigner, B. A. Bernhardt, M. Guastini, J. Hammacher, H. Herthum, N. Jaitner, A. Kofler, L. Lunin, S. Martin, C. Redshaw Kranich, J. Schattenfroh, D. Schote, Y. Wu, and C. Kolbitsch, **"MRpro: open framework for model-based, learned, and quantitative MR imaging — application to low-field MRI"**, *NMR in Biomedicine*, 2026 (\*equal contribution). [![DOI](https://img.shields.io/badge/DOI-10.1002%2Fnbm.70405-blue)](https://doi.org/10.1002/nbm.70405) [![BibTeX](https://img.shields.io/badge/BibTeX-lightgrey)](https://raw.githubusercontent.com/PTB-MR/mrpro/main/mrpro.bib)
 
 ### Publications using MRpro
 
