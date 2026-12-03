@@ -71,12 +71,12 @@ def test_fft_dictionary_denoising(idata_single_coil: IData, tensor_input: bool) 
         ((20, 20), (8, 8), None),
     ],
 )
-def test_padding_prevents_nan_at_uncovered_pixels(
+def test_all_pixels_covered_by_patches(
     image_size: tuple[int, int], patch_size: tuple[int, int], stride: tuple[int, int] | None
 ) -> None:
-    """Padding works for different image size, patch size and stride combinations.
+    """Test that all pixels are covered by patches for different image size, patch size and stride combinations.
 
-    Without padding, pixels not in any patch are 0 in the output image and in the overlap map, giving 0/0 = NaN.
+    Uncovered pixels would give NaN values in the output.
     """
     rng = RandomGenerator(seed=0)
     image = rng.complex64_tensor((1, 1, 1, *image_size))

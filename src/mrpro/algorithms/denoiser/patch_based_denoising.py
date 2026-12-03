@@ -1,4 +1,4 @@
-"""Image Denoising using patch-based Sparse Coding with Proximal Gradient Descent (PGD) using Pre-Trained Dictionary."""
+"""Image Denoising using Patch-based Sparse Coding with Proximal Gradient Descent (PGD) and a Pre-Trained Dictionary."""
 
 from __future__ import annotations
 
@@ -58,8 +58,9 @@ def patch_based_denoising(
     The noisy image :math:`x_\mathrm{noisy}` is split into (possibly overlapping) patches, defined by the patch size
     and strides. Each patch is then approximated by a sparse linear combination of elements of a pre-defined synthesis
     dictionary :math:`\Psi`:, solving an :math:`\ell_1`:-regularized problem with the accelerated proximal gradient
-    descent, and mapping sparse coefficients :math:`\gamma_j` to the zero-mean image patches.
+    descent.
 
+    More precisely, the algorithm performs the following steps:
     .. math::
 
         \mu_j &:= \mathrm{Mean}(R_j x_\mathrm{noisy}) \\
