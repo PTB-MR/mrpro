@@ -23,12 +23,12 @@ from mrpro.operators.SensitivityOp import SensitivityOp
 class PlugAndPlayPriorsReconstruction(DirectReconstruction):
     r"""Plug-and-Play (PnP) priors reconstruction.
 
-    This algorithm solves the problem :math:`min_x \frac{1}{2}||Ax - y||_2^2 + \beta s(x)` using the plug-and-play
+    This algorithm solves the problem :math:`\min_x \frac{1}{2}||Ax - y||_2^2 + \beta s(x)` using the plug-and-play
     ADMM scheme of [Venkatakrishnan2013]_. :math:`A` is the acquisition model (coil sensitivity maps, Fourier operator,
     k-space sampling), :math:`y` is the acquired k-space data and :math:`s` is an (implicit) regularizer. Using the
     splitting :math:`x = v`, each ADMM iteration consists of a data-consistency step
 
-    :math:`x_{k+1} = argmin_x \frac{1}{2}||Ax - y||_2^2 + \frac{\lambda}{2}||x - (v_k - u_k)||_2^2`,
+    :math:`x_{k+1} = \argmin_x \frac{1}{2}||Ax - y||_2^2 + \frac{\lambda}{2}||x - (v_k - u_k)||_2^2`,
 
     which is solved with CG, a denoising step :math:`v_{k+1} = H(x_{k+1} + u_k)` in which the proximal operator of
     :math:`\beta s` is replaced by an arbitrary denoiser :math:`H`, and the update of the scaled dual variable
