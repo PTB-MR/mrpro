@@ -108,6 +108,8 @@ conv_synthesis_op = mrpro.operators.ConvSynthesisDictionaryOp(kernel, pad_mode='
 # content is left for the dictionary to represent.
 # - `regularization_weight` ($\lambda$ in Eq. (4)): the larger it is, the sparser the coefficient maps and thus the
 #   stronger the denoising.
+
+# %%
 import torch
 
 low_pass_parameter = 1.0
