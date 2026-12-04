@@ -114,6 +114,18 @@ def test_analysis_dictionary_op_raises_on_duplicate_dims() -> None:
         AnalysisDictionaryOp(dictionary, dim=(-1, -1))
 
 
+@pytest.mark.parametrize('dtype_patches', [torch.complex64, torch.float32])
+@pytest.mark.parametrize('dtype_dictionary', [torch.complex64, torch.float32])
+def test_analysis_dictionary_mixed_dtypes(dtype_patches: torch.dtype, dtype_dictionary: torch.dtype) -> None:
+    """Test that AnalysisDictionaryOp works with mixed dtypes."""
+    dictionary = torch.randn(16, 4, 4, dtype=dtype_dictionary)
+    patches = torch.randn(16, 4, 4, dtype=dtype_patches)
+    analysis_op = AnalysisDictionaryOp(dictionary, dim=(-2, -1))
+    (coefficients,) = analysis_op(patches)
+    dtype = torch.promote_types(dictionary.dtype, patches.dtype)
+    assert coefficients.dtype == dtype
+
+
 @pytest.mark.cuda
 def test_analysis_dictionary_op_cuda() -> None:
     """Test DictionaryAnalysisOp works with CUDA devices."""
