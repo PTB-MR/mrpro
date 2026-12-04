@@ -133,29 +133,70 @@ show_images(
 # %% [markdown]
 # ## Sparse representations of image patches
 #
-# Instead of representing the entire image using a pre-defined dictionary, we will learn the dictionary during the
-# reconstruction. Let $R_j$ be the operator that extracts the $j$-th patch.
-# For a patch of size $d_y\times d_x$, write $d:=d_yd_x$.
+# The idea behind dictionary learning-based reconstruction is that small image patches can be represented as sparse
+# linear combinations of a few atoms from a dictionary. By restricting each patch to only use a small number of atoms,
+# we hope that the learned dictionary captures recurring local structures in the image, such as edges and textures,
+# while discarding noise and artifacts by not being able to approximate these.
 #
-# A synthesis dictionary $D=[d_1,\ldots,d_K]\in\mathbb R^{d\times K}$ aims at representing a patch as a linear
-# combination of its atoms
+# For example, consider the basis functions of the 2D discrete cosine transform (DCT), for which `MRpro` provides an
+# implementation.
+
+# %%
+patch_size = (6, 6)
+dct_dictionary = mrpro.utils.filters.dct_filters(patch_size)
+show_dictionary(dct_dictionary, '2D DCT dictionary')
+
+# %% [markdown]
+# For example, a linear combination (with randomly chosen coefficients) of the first `n_nonzero=8` atoms of the DCT
+# dictionary would look like this:
+rng = mrpro.utils.RandomGenerator(seed=2026)
+n_nonzero = 8
+coefficients = torch.zeros(dct_dictionary.shape[0], device=dct_dictionary.device)
+coefficients[torch.randperm(len(coefficients))[:n_nonzero]] = rng.randn_tensor(size=(n_nonzero,), dtype=torch.float32)
+coefficients, indices = torch.sort(coefficients.abs(), descending=True)
+
+synthesis_dct_dictionary_op = mrpro.operators.SynthesisDictionaryOp(dct_dictionary, dim=(-2, -1))
+
+(random_dct_approximation_patch,) = synthesis_dct_dictionary_op(coefficients)
+
+# %% tags=["hide-cell"] mystnb={"code_prompt_show": "Show TV reconstruction details"}
+fig, ax = plt.subplots(1, 2, figsize=(6, 2))
+ax[0].matshow(random_dct_approximation_patch.detach().cpu(), cmap='gray')
+ax[0].set_title('Random combination of \n DCT atoms', y=0.98)
+ax[0].axis('off')
+ax[1].plot(coefficients)
+ax[1].set(xlabel='Coefficient index', ylabel='Coefficient magnitude')
+ax[1].set_title('Random (sorted) \n DCT coefficients')
+
+
+# %% [markdown]
+# Identifying which of the coefficients must be non zero for each of the image patches is the task of sparse coding,
+# which we will see next.
+
+# Also, instead of representing the image patches using a pre-defined dictionary like the shown DCT dictionary, we will
+# learn the dictionary during the reconstruction.
+# Here we use $K=4 \cdot d$, atoms of size $6\times6$. Since $K>d$, the dictionary is overcomplete, and allows for
+# sparser representations.
 #
-# $$R_jx \approx Ds_j=\sum_{k=1}^K s_{jk}d_k.$$
+# Let $R_j$ be the operator that extracts the $j$-th patch. #or a patch of size $d_y\times d_x$, let $d:=d_yd_x$.
 #
+# A synthesis dictionary $D=[d_1,\ldots,d_K]\in\mathbb R^{d\times K}$ can be seen as collection of flattened basis
+# functions (stored as as columns), and aims at representing a patch as a linear combination of these
+#
+# $$R_jx \approx Ds_j=\sum_{k=1}^K s_{jk}d_k,$$
+
+# where $s_j:=[s_{j1},\ldots,s_{jK}]^T$ is the vector of coefficients for the $j$-th patch. Sparse representations are
+# obtained by enforcing that most coefficients are (near to) zero, for which we will use an $\ell_1$-norm penalty.
 # Typically, we subtract the patch mean before sparse coding and add it back afterwards.  This allows the dictionary to
 # focus on local variations rather than absolute intensities.
 #
-# Here we use $K=4 \cdot d$, atoms of size $8\times8$. Since $K>d$, the dictionary is overcomplete. The atoms are real,
-# but the coefficients can be complex, so the same dictionary represents the real and imaginary image components using
-# the same dictionary.
 #
-# `PatchOp` extracts all overlapping patches in a single operator application.
+# Using the `PatchOp` of `MRpro`, we can extract all overlapping patches in a single operator application.
 # Its adjoint places patches back into the image and sums overlapping values.
 
 # %%
-patch_size = (8, 8)
 stride = (1, 1)
-n_atoms = 4 * patch_size[0] * patch_size[1]
+n_atoms = 4 * int(patch_size[0] * patch_size[1])
 patch_op = mrpro.operators.PatchOp(
     patch_size=patch_size,
     stride=stride,
@@ -163,7 +204,6 @@ patch_op = mrpro.operators.PatchOp(
     domain_size=tuple(adjoint_image.shape[-2:]),
 )
 (patches,) = patch_op(adjoint_image)
-
 
 # %% [markdown]
 # ## Dictionary learning-based reconstruction
@@ -206,10 +246,8 @@ patch_op = mrpro.operators.PatchOp(
 # Passing a `torch.nn.Parameter` allows us to optimize the dictionary using PyTorch's automatic differentiation and
 # optimizers.
 
+
 # %%
-rng = mrpro.utils.RandomGenerator(seed=2026)
-
-
 @torch.no_grad()
 def project_dictionary_(dictionary: torch.Tensor) -> None:
     """Project each nonzero atom onto the unit sphere in place."""
@@ -230,7 +268,7 @@ show_dictionary(initial_dictionary, 'Initial dictionary')
 dictionary_parameter = torch.nn.Parameter(initial_dictionary.clone(), requires_grad=True)
 synthesis_dictionary_op = mrpro.operators.SynthesisDictionaryOp(dictionary_parameter, dim=(-2, -1))
 dictionary = next(synthesis_dictionary_op.parameters())
-optimizer = torch.optim.SGD(synthesis_dictionary_op.parameters(), lr=0.2)
+optimizer = torch.optim.SGD(synthesis_dictionary_op.parameters(), lr=0.5)
 
 # %% [markdown]
 # ## Learning a dictionary from image patches
@@ -335,23 +373,22 @@ def update_dictionary(
 # Once the dictionary has been updated, we finally compute the sparse representations of all patches by solving the
 # sparsecoding problem one last time for all image patches with the updated dictionary.
 #
-# This essentially corresponds to a patch-wise denising step, for which `MRpro` provides a ready-to-use algorithm.
-
-# %%
-# TODO REPLACE BY MRPRO DENOISING
-(ones_patches,) = patch_op(torch.ones_like(adjoint_image.real))
-(overlap_map,) = patch_op.H(ones_patches)
+# This essentially corresponds to a patch-wise denoising step, for which `MRpro` provides a ready-to-use algorithm, see
+# `mrpro.algorithm.denoiser.patch_based_denoising.py` for more details.
 
 
 @torch.no_grad()
-def approximate_image(image: torch.Tensor, alpha: float, n_iterations: int) -> torch.Tensor:
+def approximate_image(image: torch.Tensor, regularization_weight: float, n_iterations: int) -> torch.Tensor:
     """Sparsely approximate all patches and average overlapping estimates."""
-    (patches,) = patch_op(image)
-    means = patches.mean(dim=(-2, -1), keepdim=True)
-    coefficients = sparse_coding(patches - means, synthesis_dictionary_op, alpha, n_iterations)
-    (approximated_patches,) = synthesis_dictionary_op(coefficients)
-    (aggregated_image,) = patch_op.H(approximated_patches + means)
-    return aggregated_image / overlap_map
+    return mrpro.algorithms.denoiser.patch_based_denoising(
+        image,
+        synthesis_dct_dictionary_op,
+        patch_dim=(-2, -1),
+        patch_size=patch_size,
+        stride=stride,
+        regularization_weight=regularization_weight,
+        max_iterations=n_iterations,
+    )
 
 
 # %% [markdown]
@@ -371,20 +408,19 @@ def approximate_image(image: torch.Tensor, alpha: float, n_iterations: int) -> t
 #
 
 # %%
-mu = 3.0
+regularization_weight = 2.5
 sparsity_weight = 0.12
-alpha = sparsity_weight / mu
-system_op = fourier_op.H @ fourier_op + mu * mrpro.operators.IdentityOp()
+system_op = fourier_op.H @ fourier_op + regularization_weight * mrpro.operators.IdentityOp()
 
 
 @torch.no_grad()
-def data_consistency(z: torch.Tensor) -> torch.Tensor:
+def data_consistency(denoised_image: torch.Tensor, regularization_weight: float) -> torch.Tensor:
     """Solve the quadratic image reconstruction subproblem."""
     (image,) = mrpro.algorithms.optimizers.cg(
         system_op,
-        right_hand_side=adjoint_image + mu * z,
-        initial_value=z,
-        max_iterations=16,
+        right_hand_side=adjoint_image + regularization_weight * denoised_image,
+        initial_value=denoised_image,
+        max_iterations=6,
     )
     return image
 
@@ -406,10 +442,11 @@ def data_consistency(z: torch.Tensor) -> torch.Tensor:
 
 # %%
 n_outer_iterations = 6
-n_dictionary_learning_iterations = 32
-n_projected_gradient_descent_iterations = 16
-n_sparse_coding_iterations = 48
-n_random_patches = 1000
+n_dictionary_learning_iterations = 48
+n_projected_gradient_descent_iterations = 8
+n_sparse_coding_iterations_rand_patches = 96
+n_sparse_coding_iterations_all_patches = 128
+n_random_patches = 4000
 
 image = adjoint_image.clone()
 patch_losses = []
@@ -422,22 +459,29 @@ for outer_iteration in range(n_outer_iterations):
         indices = rng.randperm(patches.shape[0]).to(device=patches.device)[:n_random_patches]
         selected = patches[indices]
         centered = selected - selected.mean(dim=(-2, -1), keepdim=True)
-        coefficients = sparse_coding(centered, synthesis_dictionary_op, alpha, n_sparse_coding_iterations)
+        coefficients = sparse_coding(
+            centered,
+            synthesis_dictionary_op,
+            sparsity_weight / regularization_weight,
+            n_sparse_coding_iterations_rand_patches,
+        )
         patch_losses.extend(update_dictionary(centered, coefficients, n_projected_gradient_descent_iterations))
 
-    denoised_image = approximate_image(image, alpha, n_sparse_coding_iterations)
-    new_image = data_consistency(denoised_image)
+    denoised_image = approximate_image(
+        image, sparsity_weight / regularization_weight, n_sparse_coding_iterations_all_patches
+    )
+    new_image = data_consistency(denoised_image, regularization_weight)
     relative_change = (new_image - image).norm() / image.norm().clamp_min(1e-12)
     image = new_image
-    (predicted_data,) = fourier_op(image)
     relative_changes.append(relative_change.item())
     print(f'Iteration {outer_iteration + 1:2d}, relative image change = {relative_change.item():.3e}')
 
 # %% [markdown]
 # ## Reconstruction results
 #
-# We compare the zero-filled reconstruction, the dictionary learning-based reconstruction and, for the sake of
-# comparison, a total variation regularized reconstruction.
+# We show the zero-filled reconstruction, the dictionary learning-based reconstruction and, for the sake of
+# comparison, a total variation regularized reconstruction, which is explained in more detail in
+# <project:tv_minimization_reconstruction_pdhg.ipynb>
 #
 # Since no fully sampled high-resolution reference is available in this example, apparent sharpening must not be
 # interpreted as verified recovery of anatomical detail. The unmeasured Fourier coefficients are inferred from the
@@ -446,16 +490,16 @@ for outer_iteration in range(n_outer_iterations):
 # %% tags=["hide-cell"] mystnb={"code_prompt_show": "Show TV reconstruction details"}
 regularization_tv = 5e-2
 f_1 = mrpro.operators.functionals.L2NormSquared(target=kdata.data)
-f_2 = regularization_tv * mrpro.operators.functionals.L1NormViewAsReal()
+f_2 = regularization_tv * mrpro.operators.functionals.L1Norm()
 f = mrpro.operators.ProximableFunctionalSeparableSum(f_1, f_2)
 nabla = mrpro.operators.FiniteDifferenceOp(dim=(-2, -1), mode='forward')
-K = mrpro.operators.LinearOperatorMatrix(((fourier_op,), (nabla,)))
+stacked_operator = mrpro.operators.LinearOperatorMatrix(((fourier_op,), (nabla,)))
 g = mrpro.operators.functionals.ZeroFunctional()
 
 (tv_reconstruction,) = mrpro.algorithms.optimizers.pdhg(
     f=f,
     g=g,
-    operator=K,
+    operator=stacked_operator,
     initial_values=(adjoint_image,),
     max_iterations=128,
 )
@@ -501,11 +545,11 @@ plt.show()
 # %% [markdown]
 # ## Summary
 #
-# This example demonstrates how MRpro's operator abstraction can be used to construct a dictionary learning-based
+# This example demonstrates how `MRpro`'s operator abstraction can be used to construct a dictionary learning-based
 # reconstruction algorithm from reusable components. Patch extraction and aggregation are implemented using `PatchOp`,
 # sparse synthesis using `SynthesisDictionaryOp`, sparse coding using `pgd`, dictionary adaptation using PyTorch and
 # a projection, and data consistency using `FourierOp` and `cg`.
 #
-# Possible extensions include different patch sizes, complex-valued dictionaries, multi-coil forward models.
+# Possible extensions include different patch sizes, complex-valued dictionaries, and multi-coil forward models.
 
 # %%
