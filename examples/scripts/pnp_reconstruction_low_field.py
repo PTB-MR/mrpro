@@ -139,13 +139,9 @@ img_csd_denoised = csd_denoiser(img_direct.data)
 
 # %%
 pnp_recon_csd = mrpro.algorithms.reconstruction.PlugAndPlayPriorsReconstruction(
-    kdata=kdata,
-    denoiser=csd_denoiser,
-    admm_regularization_strength=0.4,
-    max_iterations=64,
+    kdata=kdata, denoiser=csd_denoiser, admm_regularization_strength=0.4, max_iterations=64
 )
 img_pnp_csd = pnp_recon_csd(kdata)
-
 
 # %% [markdown]
 # ## Compare the results
@@ -172,10 +168,6 @@ show_images(
     img_direct.rss().squeeze(),
     img_csd_denoised.abs().squeeze(),
     img_pnp_csd.rss().squeeze(),
-    titles=[
-        'Direct',
-        'CSD denoising',
-        'PnP Reconstruction (CSD)',
-    ],
+    titles=['Direct', 'CSD denoising', 'PnP Reconstruction (CSD)'],
 )
 # %%
