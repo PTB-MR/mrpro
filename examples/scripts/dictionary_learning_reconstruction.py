@@ -411,6 +411,7 @@ def update_dictionary(
 # `mrpro.algorithm.denoiser.patch_based_denoising.py` for more details.
 
 
+# %%
 @torch.no_grad()
 def approximate_image(image: torch.Tensor, regularization_weight: float, n_iterations: int) -> torch.Tensor:
     """Sparsely approximate all patches and average overlapping estimates."""
@@ -595,5 +596,3 @@ plt.show()
 #
 # Try also out to change the different parameters, such as the number of outer iterations, the size of the patches,
 # or the number of dictionary atoms.
-
-# %%
