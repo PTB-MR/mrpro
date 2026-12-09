@@ -322,7 +322,7 @@ optimizer = torch.optim.SGD(synthesis_dictionary_op.parameters(), lr=learning_ra
 # $$\min_{\{\gamma_j\}_j} \sum_j \Big( f_j(\gamma_j)+ g_j(\gamma_j)\Big),$$
 #
 # with
-# $$f_j(\gamma_j)=\frac12\|D\gamma_j-R_jx\|_2^2,\qquad g_j(\gamma_j)=\frac{\alpha}{\lambda}\|\gamma_j\|_1.$$
+# $f_j(\gamma_j)=\frac12\|D\gamma_j-R_jx\|_2^2,\qquad g_j(\gamma_j)=\frac{\alpha}{\lambda}\|\gamma_j\|_1.$
 #
 # We solve the resulting problem using the proximal gradient descent `pgd` with accelerated, convergent-iterates updates
 # and a step size based on the operator norm.
