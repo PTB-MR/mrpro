@@ -1,53 +1,75 @@
 # %% [markdown]
 # # Dictionary learning-based MRI reconstruction
 #
-# In this example, we demonstrate how Dictionary Learning-based image reconstruction can be implemented in `MRpro`.
+# In this example, we demonstrate how Dictionary Learning-based image reconstruction can be implemented.
 #
 # We consider a Low Field (LF) MR image reconstruction problem in which only the central region of k-space has been
-# acquired. Our aim is to reconstruct an image on a finer spatial grid by combining the acquired measurements with a
-# learned sparse patch model.
+# acquired. Consider the linear model
 #
-# This example illustrates how to combine several operators and algorithms, i.e., `PatchOp`, `SynthesisDictionaryOp`,
-# `FourierOp`, proximal gradient descent, and conjugate gradients in `MRpro`.
+# $$y = Ax_{\mathrm{true}} + n,$$
+#
+# where $x_{\mathrm{true}}$ is the unknown high-resolution image, $y$ denotes the acquired single-coil 2D Cartesian
+# k-space data, and $n$ represents measurement noise. In this example, $A=MF$, where $F$ is the Fourier transform on the
+#  target grid and $M$ restricts the result to the acquired central k-space region.
+#
+# The adjoint reconstruction $A^Hy$ corresponds to zero-filling the unmeasured Fourier coefficients before applying the
+# inverse Fourier transform. Although it is defined on the desired high-resolution grid, it does not recover the missing
+# high-frequency information. We therefore introduce a learned prior.
 
-# %%
-import math
+# %% [markdown]
+# ## Dictionary learning-based reconstruction
+#
+# Dictionary Learning-based reconstruction can be formulated by the following optimization problem
+#
+# $$\min_{x,D,\{\gamma\}_j}  \frac{1}{2}\|Ax-y\|_2^2 + \frac{\lambda}{2}\sum_j \|R_jx - D\gamma_j\|_2^2 +
+# \alpha\sum_j\|\gamma_j\|_1 \quad \text{ such that } \quad \forall k:  \|d_k\|_2=1, \qquad (1)  $$
+#
+# whose solution can be approached by alternating minimization over the three variables $x$, $D$, and ${\{\gamma\}_j}$.
+# The first term enforces consistency with the acquired measurements, the second term enforces that the patches of the
+# image can be well approximated by the dictionary, and the third term enforces sparsity of the patch representations.
+# The unit-norm constraint on the dictionary atoms removes the scaling ambiguity between dictionary atoms and their
+# coefficients.
+# Note that one can also enforce sparsity of the coefficients by constraining the number of nonzero entries in each
+# coefficient vector, i.e., $ \|\gamma_j\|_0 \leq S$ instead of using the $\ell_1$-norm penalty, see e.g.
+# [[Ravishankar \\& Bresler, IEEE TMI 2010](https://doi.org/10.1109/TMI.2010.2090538)].
+
+# The corresponding sub-problems to (1) are
+#
+# $$\min_{D, \{\gamma\}_j} \frac{1}{2}\sum_j \|R_jx - D\gamma_j\|_2^2 + \frac{\alpha}{\lambda}\sum_j\|\gamma_j\|_1,
+# \qquad \text{ such that } \qquad \forall k:  \|d_k\|_2=1, \qquad (2)$$
+# $$\min_{x} \frac{1}{2}\|Ax-y\|_2^2 + \frac{\lambda}{2}\sum_j\|R_jx - D\gamma_j\|_2^2. \qquad (3)$$
+#
+# which can be solved by alternating minimization, i.e. by keeping one variable fixed and updating the other. Problem
+# (2) is the Dictionary Learning problem, while (3) is the regularized image reconstruction problem.
+#
+# Note that
+# problem (2) is itself solved by alternating minimization, i.e. by alternating a projected gradient descent to update
+# the dictionary $D$ and a proximal gradient descent to update the sparse codes $\{\gamma_j\}_j$. Problem (3) is
+# solved by a conjugate gradient method to increase data consistency of the intermediate image estimates.
+
+# We apply the algorithm to reconstruct a low-resolution T2-weighted image of a human brain acquired at 0.55T with an
+# OSI$^2$ ONE scanner.
+
+
+# %% tags=["hide-cell"] mystnb={"code_prompt_show": "Show download and dataset details"}
 import tempfile
 from pathlib import Path
 
-import matplotlib.pyplot as plt
-import mrpro
-import torch
 import zenodo_get
 
-# %% [markdown]
-# ## The inverse problem
-#
-# Consider the linear model
-#
-# $$y = Ax + \varepsilon,$$
-#
-# where $x$ is the unknown high-resolution image, $y$ denotes the acquired single-coil 2D Cartesian  k-space data,
-# and $\varepsilon$ represents measurement noise. In this example, $A=MF$, where $F$ is the Fourier transform on the
-# target grid and $M$ restricts the result to the acquired central k-space region.
-#
-# The adjoint reconstruction $A^Hy$ corresponds to zero-filling the unmeasured Fourier coefficients before applying the
-# inverse Fourier transform. Although it is defined on the desired high-resolution grid, it does not recover the
-# missing high-frequency information. We therefore introduce a learned prior.
-
-# %% tags=["hide-cell"] mystnb={"code_prompt_show": "Show download and dataset details"}
 tmp = tempfile.TemporaryDirectory()
 data_folder = Path(tmp.name)
-zenodo_get.download(
-    record='15348115',
-    retry_attempts=5,
-    output_dir=data_folder,
-    file_glob=('t2_data_2d.mrd',),
-)
+zenodo_get.download(record='15348115', retry_attempts=5, output_dir=data_folder, file_glob=('t2_data_2d.mrd',))
+
+# %%
+import mrpro
+import torch
+
+device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+
 kdata = mrpro.data.KData.from_file(
-    data_folder / 't2_data_2d.mrd',
-    mrpro.data.traj_calculators.KTrajectoryCartesian(),
-)
+    data_folder / 't2_data_2d.mrd', mrpro.data.traj_calculators.KTrajectoryCartesian()
+).to(device)
 
 # %% [markdown]
 # ## Initial reconstruction and target resolution
@@ -55,10 +77,9 @@ kdata = mrpro.data.KData.from_file(
 # First, we reconstruct the image at the acquired resolution using `DirectReconstruction`. We normalize both the image
 # and the measurements by the same factor to make the regularization parameters easier to interpret.
 #
-# The image is a low-resolution T2-weighted image of a human brain acquired at 0.55T with an OSI$^2$ ONE scanner.
 
 # %%
-direct_reconstruction = mrpro.algorithms.reconstruction.DirectReconstruction(kdata)
+direct_reconstruction = mrpro.algorithms.reconstruction.DirectReconstruction(kdata).to(device)
 low_resolution = direct_reconstruction(kdata)
 scale = low_resolution.data.abs().max().clamp_min(1e-12)
 kdata.data = kdata.data / scale
@@ -69,12 +90,13 @@ low_resolution.data = low_resolution.data / scale
 # `FourierOp` maps the larger image to the acquired k-space grid; its adjoint provides our initial estimate.
 
 # %%
+
+import torch
+
 super_resolution_factor = 2
 ny, nx = kdata.data.shape[-2:]
 recon_matrix = encoding_matrix = mrpro.data.SpatialDimension(
-    z=1,
-    y=super_resolution_factor * ny,
-    x=super_resolution_factor * nx,
+    z=1, y=super_resolution_factor * ny, x=super_resolution_factor * nx
 )
 traj = mrpro.data.traj_calculators.KTrajectoryCartesian()(
     n_k0=nx,
@@ -84,40 +106,31 @@ traj = mrpro.data.traj_calculators.KTrajectoryCartesian()(
     k2_idx=torch.tensor(0),
     k2_center=0,
 )
-fourier_op = mrpro.operators.FourierOp(
-    recon_matrix=recon_matrix,
-    encoding_matrix=encoding_matrix,
-    traj=traj,
-)
+fourier_op = mrpro.operators.FourierOp(recon_matrix=recon_matrix, encoding_matrix=encoding_matrix, traj=traj).to(device)
 (adjoint_image,) = fourier_op.H(kdata.data)
 
 
-# %% tags=["hide-cell"] mystnb={"code_prompt_show": "Show visualization helpers"}
-def show_images(*images: torch.Tensor, titles: list[str], vmax: float) -> None:
+# %% tags=["hide-cell"] mystnb={"code_prompt_show": "Show image plotting details"}
+import math
+
+import matplotlib.pyplot as plt
+
+
+def show_images(*images: torch.Tensor, titles: list[str], vmax: float, cmap: str = 'gray') -> None:
     """Display magnitude images using a common intensity scale."""
     fig, axes = plt.subplots(1, len(images), squeeze=False, figsize=(4 * len(images), 4))
     for ax, image, title in zip(axes.flat, images, titles, strict=True):
-        ax.imshow(image.detach().cpu().abs().squeeze().rot90(-1), cmap='gray', vmin=0, vmax=vmax)
+        ax.imshow(image.detach().cpu().abs().squeeze().rot90(-1), cmap=cmap, vmin=0, vmax=vmax)
         ax.set_title(title)
         ax.axis('off')
-    fig.tight_layout(pad=0.2)
-    plt.show()
-
-
-def show_dictionary(dictionary: torch.Tensor, title: str) -> None:
-    """Display real-valued dictionary atoms with a common symmetric scale."""
-    atoms = dictionary.detach().cpu()
-    n_atoms = atoms.shape[0]
-    n_cols = min(14, math.ceil(math.sqrt(n_atoms)))
-    n_rows = math.ceil(n_atoms / n_cols)
-    fig, axes = plt.subplots(n_rows, n_cols, squeeze=False, figsize=(n_cols * 0.8, n_rows * 0.8))
-    limit = 0.8 * atoms.abs().max().item()
-    for i, ax in enumerate(axes.flat):
-        if i < n_atoms:
-            ax.imshow(atoms[i], cmap='gray', vmin=-limit, vmax=limit)
-        ax.axis('off')
-    fig.suptitle(title, fontsize=48, y=1.01)
-    fig.tight_layout(pad=0.2)
+    fig.subplots_adjust(
+        left=0,
+        right=1,
+        bottom=0,
+        top=0.92,
+        wspace=-0.3,
+        hspace=0,
+    )
     plt.show()
 
 
@@ -138,33 +151,80 @@ show_images(
 # we hope that the learned dictionary captures recurring local structures in the image, such as edges and textures,
 # while discarding noise and artifacts by not being able to approximate these.
 #
-# For example, consider the basis functions of the 2D discrete cosine transform (DCT), for which `MRpro` provides an
-# implementation.
+# For example, consider the basis functions of the 2D discrete cosine transform (DCT). The following figure shows 36 of
+# the atoms of the 2D DCT dictionary.
+
+
+# %% tags=["hide-cell"] mystnb={"code_prompt_show": "Show dictionary plotting details"}
+
+
+def show_dictionary(
+    dictionary: torch.Tensor,
+    title: str,
+    n_show: int | None = None,
+) -> None:
+    """Display real-valued dictionary atoms with a common symmetric scale."""
+    atoms = dictionary.detach().cpu()
+    n_atoms = atoms.shape[0]
+    n_cols = min(14, math.ceil(math.sqrt(n_atoms)))
+    n_rows = math.ceil(n_atoms / n_cols)
+
+    limit = 0.8 * atoms.abs().max().item()
+
+    if n_show is not None:
+        if not 1 <= n_show <= min(n_rows, n_cols):
+            raise ValueError('n_show must be within the dictionary grid dimensions.')
+
+        indices = (torch.arange(n_show)[:, None] * n_cols + torch.arange(n_show)[None, :]).flatten()
+
+        atoms = atoms[indices]
+        n_rows = n_cols = n_show
+        n_atoms = atoms.shape[0]
+
+    fig, axes = plt.subplots(
+        n_rows,
+        n_cols,
+        squeeze=False,
+        figsize=(n_cols * 0.6, n_rows * 0.6),
+    )
+
+    for i, ax in enumerate(axes.flat):
+        if i < n_atoms:
+            ax.imshow(atoms[i], cmap='gray', vmin=-limit, vmax=limit)
+        ax.axis('off')
+
+    fig.suptitle(title, fontsize=24, y=1.01)
+    fig.tight_layout(pad=0.2)
+    plt.show()
+
 
 # %%
-patch_size = (6, 6)
-dct_dictionary = mrpro.utils.filters.dct_filters(patch_size)
-show_dictionary(dct_dictionary, '2D DCT dictionary')
+patch_size = (10, 10)
+dct_dictionary = mrpro.utils.filters.dct_filters(patch_size).to(device)
+show_dictionary(dct_dictionary, '2D DCT dictionary', n_show=6)
 
 # %% [markdown]
 # For example, a linear combination (with randomly chosen coefficients) of the first `n_nonzero=8` atoms of the DCT
 # dictionary would look like this:
+# %%
 rng = mrpro.utils.RandomGenerator(seed=2026)
 n_nonzero = 8
 coefficients = torch.zeros(dct_dictionary.shape[0], device=dct_dictionary.device)
-coefficients[torch.randperm(len(coefficients))[:n_nonzero]] = rng.randn_tensor(size=(n_nonzero,), dtype=torch.float32)
+coefficients[torch.randperm(len(coefficients)).to(device)[:n_nonzero]] = rng.randn_tensor(
+    size=(n_nonzero,), dtype=torch.float32
+).to(device)
 coefficients, indices = torch.sort(coefficients.abs(), descending=True)
 
-synthesis_dct_dictionary_op = mrpro.operators.SynthesisDictionaryOp(dct_dictionary, dim=(-2, -1))
+synthesis_dct_dictionary_op = mrpro.operators.SynthesisDictionaryOp(dct_dictionary, dim=(-2, -1)).to(device)
 
 (random_dct_approximation_patch,) = synthesis_dct_dictionary_op(coefficients)
 
-# %% tags=["hide-cell"] mystnb={"code_prompt_show": "Show TV reconstruction details"}
+# %% tags=["hide-cell"] mystnb={"code_prompt_show": "Show sparse approximation image details"}
 fig, ax = plt.subplots(1, 2, figsize=(6, 2))
 ax[0].matshow(random_dct_approximation_patch.detach().cpu(), cmap='gray')
 ax[0].set_title('Random combination of \n DCT atoms', y=0.98)
 ax[0].axis('off')
-ax[1].plot(coefficients)
+ax[1].plot(coefficients.detach().cpu())
 ax[1].set(xlabel='Coefficient index', ylabel='Coefficient magnitude')
 ax[1].set_title('Random (sorted) \n DCT coefficients')
 
@@ -175,71 +235,37 @@ ax[1].set_title('Random (sorted) \n DCT coefficients')
 
 # Also, instead of representing the image patches using a pre-defined dictionary like the shown DCT dictionary, we will
 # learn the dictionary during the reconstruction.
-# Here we use $K=4 \cdot d$, atoms of size $6\times6$. Since $K>d$, the dictionary is overcomplete, and allows for
+# Here, we use $K=2 \cdot d$, atoms of size $10\times 10$. Since $K>d$, the dictionary is overcomplete, and allows for
 # sparser representations.
 #
-# Let $R_j$ be the operator that extracts the $j$-th patch. #or a patch of size $d_y\times d_x$, let $d:=d_yd_x$.
+# Let $R_j$ be the operator that extracts the $j$-th patch. For a patch of size $d_y\times d_x$, let $d:=d_y\cdot d_x$
+# denote the number of pixels of the patch flattened to a column vector.
 #
 # A synthesis dictionary $D=[d_1,\ldots,d_K]\in\mathbb R^{d\times K}$ can be seen as collection of flattened basis
-# functions (stored as as columns), and aims at representing a patch as a linear combination of these
+# functions (stored as as columns), and aims at representing a patch as a linear combination of these:
 #
-# $$R_jx \approx Ds_j=\sum_{k=1}^K s_{jk}d_k,$$
+# $$R_jx \approx Ds_j=\sum_{k=1}^K \gamma_{jk}d_k,$$
 
-# where $s_j:=[s_{j1},\ldots,s_{jK}]^T$ is the vector of coefficients for the $j$-th patch. Sparse representations are
-# obtained by enforcing that most coefficients are (near to) zero, for which we will use an $\ell_1$-norm penalty.
+# where $\gamma_j:=[\gamma_{j1},\ldots,\gamma_{jK}]^T$ is the vector of coefficients for the $j$-th patch. Sparse
+# representations are obtained by enforcing that most coefficients are (near to) zero, for which we will use an
+# $\ell_1$-norm penalty.
 # Typically, we subtract the patch mean before sparse coding and add it back afterwards.  This allows the dictionary to
 # focus on local variations rather than absolute intensities.
-#
-#
-# Using the `PatchOp` of `MRpro`, we can extract all overlapping patches in a single operator application.
-# Its adjoint places patches back into the image and sums overlapping values.
 
 # %%
 stride = (1, 1)
-n_atoms = 4 * int(patch_size[0] * patch_size[1])
+n_atoms = 2 * int(patch_size[0] * patch_size[1])
 patch_op = mrpro.operators.PatchOp(
-    patch_size=patch_size,
-    stride=stride,
-    dim=(-2, -1),
-    domain_size=tuple(adjoint_image.shape[-2:]),
-)
+    patch_size=patch_size, stride=stride, dim=(-2, -1), domain_size=tuple(adjoint_image.shape[-2:])
+).to(device)
 (patches,) = patch_op(adjoint_image)
-
-# %% [markdown]
-# ## Dictionary learning-based reconstruction
-#
-# Dictionary Learning-based reconstruction can be formulated by the following optimization problem
-#
-# $$\min_{x,D,S}  \frac{1}{2}\|Ax-y\|_2^2 + \frac{\lambda}{2}\sum_j \left(\|R_jx - Ds_j\|_2^2 + \alpha\|s_j\|_1 \right)
-# \quad \text{ such that } \quad \forall k: \, \|d_k\|_2=1, \qquad (1)  $$
-#
-# whose solution can be approached by alternating minimization over the three variables $x$, $D$, and $S$. The first
-# term enforces consistency with the acquired measurements, the second term enforces that the patches of the image can
-# be well approximated by the dictionary, and the third term enforces sparsity of the patch representations.
-# The unit-norm constraint on the dictionary atoms removes the scaling ambiguity between dictionary atoms and their
-# coefficients.
-# Note that one can also enforce sparsity of the coefficients by constraining the number of nonzero entries in each
-# coefficient vector, i.e., $ \|s_j\|_0 \leq Q$ instead of using the $\ell_1$-norm penalty, see e.g.
-# [[Ravishankar \& Bresler, IEEE TMI 2010](https://doi.org/10.1109/TMI.2010.2090538)].
-
-# The corresponding sub-problems to (1) are
-#
-# $$\min_{S} \sum_j\left(\frac{1}{2}\|R_jx - Ds_j\|_2^2 + \frac{\alpha}{\lambda}\|s_j\|_1\right),$$
-#
-# $$\min_{D} \frac{1}{2}\sum_j \|R_jx - Ds_j\|_2^2, \qquad \text{ such that } \qquad \forall k: \, \|d_k\|_2=1,$$
-# $$\min_{x} \frac{1}{2}\|Ax-y\|_2^2 + \sum_j\frac{\lambda}{2}\|R_jx - Ds_j\|_2^2.$$
-#
-# which can be solved using proximal gradient descent, projected gradient descent, and conjugate gradients,
-# respectively.
-
 # %% [markdown]
 # ## Initializing the dictionary
 #
-# We initialize the dictionary using randomly selected, centered real-valued image
-# patches. Every atom is normalized to unit Euclidean norm. This removes the
-# scaling ambiguity between dictionary atoms and their coefficients: without
-# a norm constraint, increasing the dictionary magnitude could arbitrarily
-# reduce the sparsity penalty without changing the synthesized patches.
+# We initialize the dictionary using randomly selected, centered real-valued image patches. Every atom is normalized to
+# unit Euclidean norm. This removes the scaling ambiguity between dictionary atoms and their coefficients: without a
+# norm constraint, increasing the dictionary magnitude could arbitraril reduce the sparsity penalty without changing the
+# synthesized patches.
 #
 # `SynthesisDictionaryOp` stores atoms in a tensor of shape `(n_atoms, *patch_size)` and synthesizes patches from
 # their coefficients.
@@ -263,32 +289,33 @@ if len(indices) != n_atoms:
     raise ValueError('Not enough nonzero patches to initialize the dictionary.')
 initial_dictionary = valid_atoms[indices].clone()
 project_dictionary_(initial_dictionary)
-show_dictionary(initial_dictionary, 'Initial dictionary')
 
 dictionary_parameter = torch.nn.Parameter(initial_dictionary.clone(), requires_grad=True)
-synthesis_dictionary_op = mrpro.operators.SynthesisDictionaryOp(dictionary_parameter, dim=(-2, -1))
+synthesis_dictionary_op = mrpro.operators.SynthesisDictionaryOp(dictionary_parameter, dim=(-2, -1)).to(device)
 dictionary = next(synthesis_dictionary_op.parameters())
-optimizer = torch.optim.SGD(synthesis_dictionary_op.parameters(), lr=0.5)
+learning_rate = 1e-2
+optimizer = torch.optim.SGD(synthesis_dictionary_op.parameters(), lr=learning_rate)
 
 # %% [markdown]
 # ## Learning a dictionary from image patches
 #
 # For a fixed image, we consider the dictionary learning problem
 #
-# $$\min_{D,S}\sum_j\left(\frac12\|Ds_j-R_jx\|_2^2
+# $$\min_{D,\{\gamma_j\}_j}\sum_j\left(\frac12\|D\gamma_j-R_jx\|_2^2
 # +\frac{\alpha}{\lambda}\|s_j\|_1\right) \qquad \text{ such that } \qquad \forall k: \, \|d_k\|_2=1.$$
 #
 # Here, $\alpha/\lambda$ controls the sparsity of the patch representations.
-# The problem is nonconvex jointly in $D$ and $S$. We alternate between two
+# The problem is nonconvex jointly in $D$ and $\{\gamma_j\}_j$. We alternate between two
 # simpler subproblems, keeping one variable fixed while updating the other.
 #
-# ### Sparse coding: updating the coefficients
+# ### Sparse codes update by accelerated proximal gradient descent (FISTA)
 #
-# For a fixed dictionary, the sparse coding problem is a sum of convex problems:
+# For a fixed dictionary, the sparse coding problem is a sum of separable convex problems:
 #
-# $$\min_S f(S)+g(S),\qquad
-# f(S)=\frac12\sum_j\|Ds_j-R_jx\|_2^2,\quad
-# g(S)=\alpha\sum_j\|s_j\|_1.$$
+# $$\min_{\{\gamma_j\}_j} \sum_j \Big( f_j(\gamma_j)+ g_j(\gamma_j)\Big),$$
+#
+# with
+# $$f_j(\gamma_j)=\frac12\|D\gamma_j-R_jx\|_2^2,\qquad g_j(\gamma_j)=\frac{\alpha}{\lambda}\|\gamma_j\|_1.$$
 #
 # We solve the resulting problem using the proximal gradient descent `pgd` with accelerated, convergent-iterates updates
 # and a step size based on the operator norm.
@@ -301,7 +328,7 @@ def sparse_coding(
     synthesis_op: mrpro.operators.LinearOperator,
     regularization_weight: float,
     max_iterations: int,
-) -> torch.Tensor:
+) -> tuple[torch.Tensor, float]:
     """Compute sparse coefficients for a fixed dictionary."""
     (initial_coefficients,) = synthesis_op.H(centered_patches)
     f = (
@@ -312,7 +339,8 @@ def sparse_coding(
         )
         @ synthesis_op
     )
-    g = regularization_weight * mrpro.operators.functionals.L1Norm(divide_by_n=False)
+    l1 = mrpro.operators.functionals.L1NormViewAsReal(divide_by_n=False)
+    g = regularization_weight * l1
     op_norm = synthesis_op.operator_norm(
         initial_value=torch.randn_like(initial_coefficients),
         dim=None,
@@ -327,7 +355,7 @@ def sparse_coding(
         backtrack_factor=1,
         convergent_iterates_variant=True,
     )
-    return coefficients
+    return coefficients, l1(coefficients)[0].item()
 
 
 # %% [markdown]
@@ -336,7 +364,7 @@ def sparse_coding(
 # Keeping the coefficients fixed and the image fixed, the dictionary can be updated using projected gradient descent
 # to minimize the problem
 #
-# $$\min_{D}\sum_j \frac12\|Ds_j-R_j x\|_2^2 \qquad \text{ such that } \qquad \forall k: \, \|d_k\|_2=1.$$
+# $$\min_{D}\sum_j \frac12\|Ds_j-R_j x\|_2^2 \qquad \text{ such that } \qquad \forall k: \quad \|d_k\|_2=1.$$
 #
 # We use PyTorch's SGD optimizer for the gradient step and normalize each atom immediately afterwards by projecting the
 # dictionary onto the unit sphere. The loss is monitored to ensure that the dictionary update is effective.
@@ -348,7 +376,8 @@ def sparse_coding(
 def update_dictionary(
     centered_patches: torch.Tensor,
     coefficients: torch.Tensor,
-    n_iterations: int,
+    max_iterations: int = 100,
+    tolerance: float = 1e-4,
 ) -> list[float]:
     """Update dictionary atoms while keeping the coefficients fixed."""
     functional = 0.5 * mrpro.operators.functionals.L2NormSquared(
@@ -356,7 +385,8 @@ def update_dictionary(
         divide_by_n=False,
     )
     losses = []
-    for _ in range(n_iterations):
+    for _ in range(max_iterations):
+        previous_dictionary = dictionary.detach().clone()
         optimizer.zero_grad()
         (approximated_patches,) = synthesis_dictionary_op(coefficients)
         (loss,) = functional(approximated_patches)
@@ -364,14 +394,18 @@ def update_dictionary(
         optimizer.step()
         project_dictionary_(dictionary)
         losses.append(loss.item())
+        with torch.no_grad():
+            relative_change = (dictionary - previous_dictionary).norm() / previous_dictionary.norm().clamp_min(1e-12)
+        if relative_change.item() <= tolerance:
+            break
     return losses
 
 
 # %% [markdown]
-# ## From sparse patches to an image
+# ### From sparse patches to an image
 #
 # Once the dictionary has been updated, we finally compute the sparse representations of all patches by solving the
-# sparsecoding problem one last time for all image patches with the updated dictionary.
+# sparse coding problem one last time for all image patches with the updated dictionary.
 #
 # This essentially corresponds to a patch-wise denoising step, for which `MRpro` provides a ready-to-use algorithm, see
 # `mrpro.algorithm.denoiser.patch_based_denoising.py` for more details.
@@ -392,7 +426,7 @@ def approximate_image(image: torch.Tensor, regularization_weight: float, n_itera
 
 
 # %% [markdown]
-# ## Increasing data consistency with the measured k-space data
+# ### Increasing data consistency with the measured k-space data
 #
 # The dictionary-based approximation is not necessarily consistent with the measurements. We therefore update the image
 # by solving
@@ -401,16 +435,19 @@ def approximate_image(image: torch.Tensor, regularization_weight: float, n_itera
 #
 # After some calculations, one can show that the first-order optimality condition yields the linear system
 #
-# $$\big(A^HA+\lambda I\big)x=A^Hy+ \lambda \sum_j R_j^T D s_j$$
+# $$\big(A^HA+\lambda I\big)x=A^Hy+ \lambda \sum_j R_j^T D \gamma_j,$$
+#
+# where $\sum_j R_j^T D \gamma_j$ corresponds to the image that is reassembled from the sparse approximation of all
+# patches using the trained dictionary.
 #
 # For $\lambda>0$, the system operator is Hermitian positive definite. We can therefore solve it using conjugate
-# gradients (`cg`). `MRpro` allows us to construct the system operator directly using operator composition and sums.
+# gradients (`cg`).
 #
 
 # %%
-regularization_weight = 2.5
-sparsity_weight = 0.12
-system_op = fourier_op.H @ fourier_op + regularization_weight * mrpro.operators.IdentityOp()
+regularization_weight = 3.0
+sparsity_weight = 0.048
+system_op = fourier_op.H @ fourier_op + regularization_weight * mrpro.operators.IdentityOp().to(device)
 
 
 @torch.no_grad()
@@ -420,7 +457,7 @@ def data_consistency(denoised_image: torch.Tensor, regularization_weight: float)
         system_op,
         right_hand_side=adjoint_image + regularization_weight * denoised_image,
         initial_value=denoised_image,
-        max_iterations=6,
+        max_iterations=16,
     )
     return image
 
@@ -432,40 +469,42 @@ def data_consistency(denoised_image: torch.Tensor, regularization_weight: float)
 #
 # 1. Adapt the dictionary to a random subset of patches from the current image estimate.
 # 2. Compute the sparse representation of all patches.
-# 3. Aggregate the sparsely approximated patches into a denoised image and update the image by increasing
-# consistency with the acquired measurements.
+# 3. Aggregate the sparsely approximated patches into a denoised image and update the image by increasing consistency
+# with the acquired measurements.
 #
-# The dictionary and image estimates are carried over to the next iteration.
-# The iteration counts below are deliberately smaller than those of a full
-# reconstruction experiment to make the example easier to run. Increasing them
-# may improve the solution of the individual subproblems at additional cost.
+# The dictionary and image estimates are carried over to the next iteration. The iteration counts below are on purpose
+# smaller than those of a full reconstruction experiment to make the example easier to run. Increasing them may
+# improve the solution of the individual subproblems at additional cost.
 
 # %%
 n_outer_iterations = 6
-n_dictionary_learning_iterations = 48
-n_projected_gradient_descent_iterations = 8
+n_dictionary_learning_iterations = 24
+n_projected_gradient_descent_iterations = 192
 n_sparse_coding_iterations_rand_patches = 96
-n_sparse_coding_iterations_all_patches = 128
-n_random_patches = 4000
+n_sparse_coding_iterations_all_patches = 192
+n_random_patches = 16000
 
 image = adjoint_image.clone()
 patch_losses = []
+l1_losses = []
 
 relative_changes = []
 
 for outer_iteration in range(n_outer_iterations):
     (patches,) = patch_op(image)
+    optimizer.param_groups[0]['lr'] = learning_rate * 0.8**outer_iteration
+    indices = rng.randperm(patches.shape[0]).to(device=patches.device)[:n_random_patches]
+    selected = patches[indices]
+    centered = selected - selected.mean(dim=(-2, -1), keepdim=True)
     for _ in range(n_dictionary_learning_iterations):
-        indices = rng.randperm(patches.shape[0]).to(device=patches.device)[:n_random_patches]
-        selected = patches[indices]
-        centered = selected - selected.mean(dim=(-2, -1), keepdim=True)
-        coefficients = sparse_coding(
+        coefficients, l1_loss = sparse_coding(
             centered,
             synthesis_dictionary_op,
             sparsity_weight / regularization_weight,
             n_sparse_coding_iterations_rand_patches,
         )
         patch_losses.extend(update_dictionary(centered, coefficients, n_projected_gradient_descent_iterations))
+        l1_losses.append(l1_loss)
 
     denoised_image = approximate_image(
         image, sparsity_weight / regularization_weight, n_sparse_coding_iterations_all_patches
@@ -490,18 +529,14 @@ for outer_iteration in range(n_outer_iterations):
 # %% tags=["hide-cell"] mystnb={"code_prompt_show": "Show TV reconstruction details"}
 regularization_tv = 5e-2
 f_1 = mrpro.operators.functionals.L2NormSquared(target=kdata.data)
-f_2 = regularization_tv * mrpro.operators.functionals.L1Norm()
+f_2 = regularization_tv * mrpro.operators.functionals.L1NormViewAsReal()
 f = mrpro.operators.ProximableFunctionalSeparableSum(f_1, f_2)
-nabla = mrpro.operators.FiniteDifferenceOp(dim=(-2, -1), mode='forward')
+nabla = mrpro.operators.FiniteDifferenceOp(dim=(-2, -1), mode='forward').to(device)
 stacked_operator = mrpro.operators.LinearOperatorMatrix(((fourier_op,), (nabla,)))
 g = mrpro.operators.functionals.ZeroFunctional()
 
 (tv_reconstruction,) = mrpro.algorithms.optimizers.pdhg(
-    f=f,
-    g=g,
-    operator=stacked_operator,
-    initial_values=(adjoint_image,),
-    max_iterations=128,
+    f=f, g=g, operator=stacked_operator, initial_values=(adjoint_image,), max_iterations=128
 )
 # %%
 show_images(
@@ -516,34 +551,40 @@ show_images(
 # ### Inspecting the learned dictionary
 #
 # Comparing the initial and learned atoms provides insight into how the representation adapted to the image. Atoms may
-# capture local edges, textures, or other recurring spatial structures.
+# capture local edges, textures, or other recurring spatial structures. The following figures show 64 atoms of the
+# initial and the learned dictionary, respectively.
 
 # %%
-show_dictionary(initial_dictionary, 'Initial dictionary')
-show_dictionary(dictionary, 'Learned dictionary')
+show_dictionary(initial_dictionary, 'Initial dictionary', n_show=8)
+show_dictionary(dictionary, 'Learned dictionary', n_show=8)
 
 # %% [markdown]
 # ### Monitoring the optimization
 #
-# The patch approximation loss monitors the dictionary updates. Note that since a new subset of patches is drawn at each
-# dictionary learning iteration, the losses are not directly comparable across subsets and need not decrease
-# monotonically.
+# The following figure shows the patch approximation loss over the dictionary update steps, the sparsity of the obtained
+# sparse codes measured by means of their $\ell_1$-norm during the sparse coding updates and the relative change of
+# the images over the outer iterations.
+#
+# Note that since a new subset of patches is drawn at each dictionary learning iteration, the losses are not directly
+# comparable across subsets and need not decrease monotonically.
 # The relative image change provides some insight, but does not establish convergence of the overall algorithm.
 
 # %%
-fig, axes = plt.subplots(1, 2, figsize=(12, 3.5))
+fig, axes = plt.subplots(1, 3, figsize=(16, 4))
 axes[0].plot(patch_losses)
-axes[0].set(xlabel='Dictionary update steps', ylabel='Patch loss')
+axes[0].set(xlabel='Dictionary update steps', ylabel='Patch approximation loss')
+axes[1].plot(l1_losses)
+axes[1].set(xlabel='Sparse coding update steps', ylabel=r'$\ell_1$ coefficients loss')
 iterations = range(1, n_outer_iterations + 1)
-axes[1].plot(iterations, relative_changes, marker='o')
-axes[1].set(xlabel='Outer iteration', ylabel='Relative image change')
+axes[2].plot(iterations, relative_changes, marker='o')
+axes[2].set(xlabel='Outer iteration', ylabel='Relative image change')
 for ax in axes:
     ax.grid(alpha=0.2)
 fig.tight_layout()
 plt.show()
 
 # %% [markdown]
-# ## Summary
+# ## Next Steps
 #
 # This example demonstrates how `MRpro`'s operator abstraction can be used to construct a dictionary learning-based
 # reconstruction algorithm from reusable components. Patch extraction and aggregation are implemented using `PatchOp`,
@@ -551,5 +592,8 @@ plt.show()
 # a projection, and data consistency using `FourierOp` and `cg`.
 #
 # Possible extensions include different patch sizes, complex-valued dictionaries, and multi-coil forward models.
+#
+# Try also out to change the different parameters, such as the number of outer iterations, the size of the patches,
+# or the number of dictionary atoms.
 
 # %%
