@@ -206,6 +206,22 @@ show_dictionary(dct_dictionary, '2D DCT dictionary', n_show=6)
 # %% [markdown]
 # For example, a linear combination (with randomly chosen coefficients) of the first `n_nonzero=8` atoms of the DCT
 # dictionary would look like this:
+
+
+# %% tags=["hide-cell"] mystnb={"code_prompt_show": "Show sparse approximation image details"}
+def show_dct_linear_combination(random_dct_approximation_patch: torch.Tensor, coefficients: torch.Tensor) -> None:
+    """Display patch approximation with some DCT atoms with random coefficients."""
+    fig, ax = plt.subplots(1, 2, figsize=(6, 2))
+    ax[0].matshow(random_dct_approximation_patch.detach().cpu(), cmap='gray')
+    ax[0].set_title('Random combination of \n DCT atoms', y=0.98)
+    ax[0].axis('off')
+    ax[1].plot(coefficients.detach().cpu())
+    ax[1].set(xlabel='Coefficient index', ylabel='Coefficient magnitude')
+    ax[1].set_title('Random (sorted) \n DCT coefficients')
+    fig.tight_layout(pad=0.2)
+    plt.show()
+
+
 # %%
 rng = mrpro.utils.RandomGenerator(seed=2026)
 n_nonzero = 8
@@ -218,16 +234,7 @@ coefficients, indices = torch.sort(coefficients.abs(), descending=True)
 synthesis_dct_dictionary_op = mrpro.operators.SynthesisDictionaryOp(dct_dictionary, dim=(-2, -1)).to(device)
 
 (random_dct_approximation_patch,) = synthesis_dct_dictionary_op(coefficients)
-
-# %% tags=["hide-cell"] mystnb={"code_prompt_show": "Show sparse approximation image details"}
-fig, ax = plt.subplots(1, 2, figsize=(6, 2))
-ax[0].matshow(random_dct_approximation_patch.detach().cpu(), cmap='gray')
-ax[0].set_title('Random combination of \n DCT atoms', y=0.98)
-ax[0].axis('off')
-ax[1].plot(coefficients.detach().cpu())
-ax[1].set(xlabel='Coefficient index', ylabel='Coefficient magnitude')
-ax[1].set_title('Random (sorted) \n DCT coefficients')
-
+show_dct_linear_combination(random_dct_approximation_patch, coefficients)
 
 # %% [markdown]
 # Identifying which of the coefficients must be non zero for each of the image patches is the task of sparse coding,
@@ -301,12 +308,12 @@ optimizer = torch.optim.SGD(synthesis_dictionary_op.parameters(), lr=learning_ra
 #
 # For a fixed image, we consider the dictionary learning problem
 #
-# $$\min_{D,\{\gamma_j\}_j}\sum_j\left(\frac12\|D\gamma_j-R_jx\|_2^2
-# +\frac{\alpha}{\lambda}\|s_j\|_1\right) \qquad \text{ such that } \qquad \forall k: \, \|d_k\|_2=1.$$
+# $$\min_{D,\{\gamma_j\}_j}\frac12\sum_j\|D\gamma_j-R_jx\|_2^2
+# +\frac{\alpha}{\lambda} \sum_j\|\gamma_j\|_1 \qquad \text{ such that } \qquad \forall k: \, \|d_k\|_2=1.$$
 #
-# Here, $\alpha/\lambda$ controls the sparsity of the patch representations.
-# The problem is nonconvex jointly in $D$ and $\{\gamma_j\}_j$. We alternate between two
-# simpler subproblems, keeping one variable fixed while updating the other.
+# Here, $\alpha/\lambda$ controls the sparsity of the patch representations. The problem is nonconvex jointly in $D$
+# and $\{\gamma_j\}_j$. We alternate between two simpler subproblems, keeping one variable fixed while updating the
+# other.
 #
 # ### Sparse codes update by accelerated proximal gradient descent (FISTA)
 #
