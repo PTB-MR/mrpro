@@ -22,7 +22,7 @@
 # Dictionary Learning-based reconstruction can be formulated by the following optimization problem
 #
 # $$\min_{x,D,\{\gamma\}_j}  \frac{1}{2}\|Ax-y\|_2^2 + \frac{\lambda}{2}\sum_j \|R_jx - D\gamma_j\|_2^2 +
-# \alpha\sum_j\|\gamma_j\|_1 \quad \text{ such that } \quad \forall k:  \|d_k\|_2=1, \qquad (1)  $$
+# \alpha\sum_j\|\gamma_j\|_1 \quad \text{s.t.} \quad \forall k:  \|d_k\|_2=1, \quad (1)  $$
 #
 # whose solution can be approached by alternating minimization over the three variables $x$, $D$, and ${\{\gamma\}_j}$.
 # The first term enforces consistency with the acquired measurements, the second term enforces that the patches of the
@@ -36,7 +36,7 @@
 # The corresponding sub-problems to (1) are
 #
 # $$\min_{D, \{\gamma\}_j} \frac{1}{2}\sum_j \|R_jx - D\gamma_j\|_2^2 + \frac{\alpha}{\lambda}\sum_j\|\gamma_j\|_1,
-# \qquad \text{ such that } \qquad \forall k:  \|d_k\|_2=1, \qquad (2)$$
+# \quad \text{s.t. } \quad \forall k:  \|d_k\|_2=1, \qquad (2)$$
 # $$\min_{x} \frac{1}{2}\|Ax-y\|_2^2 + \frac{\lambda}{2}\sum_j\|R_jx - D\gamma_j\|_2^2. \qquad (3)$$
 #
 # which can be solved by alternating minimization, i.e. by keeping one variable fixed and updating the other. Problem
@@ -49,7 +49,8 @@
 
 # We apply the algorithm to reconstruct a low-resolution T2-weighted image of a human brain acquired at 0.55T with an
 # OSI$^2$ ONE scanner.
-
+#
+# If a GPU is available, the script will run on it to speed up the computations. Otherwise, it will run on the CPU.
 
 # %% tags=["hide-cell"] mystnb={"code_prompt_show": "Show download and dataset details"}
 import tempfile
@@ -74,9 +75,10 @@ kdata = mrpro.data.KData.from_file(
 # %% [markdown]
 # ## Initial reconstruction and target resolution
 #
-# First, we reconstruct the image at the acquired resolution using `DirectReconstruction`. We normalize both the image
-# and the measurements by the same factor to make the regularization parameters easier to interpret.
-#
+# First, we reconstruct the image at the acquired resolution using
+# `~mrpro.algorithms.reconstruction.DirectReconstruction` (see <project:direct_reconstruction.ipynb>).
+# We normalize both the image and the measurements by the same factor to make the regularization parameters easier to
+# interpret.
 
 # %%
 direct_reconstruction = mrpro.algorithms.reconstruction.DirectReconstruction(kdata).to(device)
@@ -87,7 +89,8 @@ low_resolution.data = low_resolution.data / scale
 
 # %% [markdown]
 # We double the matrix size in both spatial directions while retaining the original Cartesian sampling coordinates.
-# `FourierOp` maps the larger image to the acquired k-space grid; its adjoint provides our initial estimate.
+# `~mrpro.operators.FourierOp` maps the larger image to the acquired k-space grid; its adjoint provides our
+# initial estimate.
 
 # %%
 
@@ -242,7 +245,7 @@ show_dct_linear_combination(random_dct_approximation_patch, coefficients)
 
 # Also, instead of representing the image patches using a pre-defined dictionary like the shown DCT dictionary, we will
 # learn the dictionary during the reconstruction.
-# Here, we use $K=2 \cdot d$, atoms of size $10\times 10$. Since $K>d$, the dictionary is overcomplete, and allows for
+# Here, we use $K=2 \cdot d$ atoms of size $10\times 10$. Since $K>d$, the dictionary is overcomplete, and allows for
 # sparser representations.
 #
 # Let $R_j$ be the operator that extracts the $j$-th patch. For a patch of size $d_y\times d_x$, let $d:=d_y\cdot d_x$
@@ -251,7 +254,7 @@ show_dct_linear_combination(random_dct_approximation_patch, coefficients)
 # A synthesis dictionary $D=[d_1,\ldots,d_K]\in\mathbb R^{d\times K}$ can be seen as collection of flattened basis
 # functions (stored as as columns), and aims at representing a patch as a linear combination of these:
 #
-# $$R_jx \approx Ds_j=\sum_{k=1}^K \gamma_{jk}d_k,$$
+# $$R_jx \approx D\gamma_j=\sum_{k=1}^K \gamma_{jk}d_k,$$
 
 # where $\gamma_j:=[\gamma_{j1},\ldots,\gamma_{jK}]^T$ is the vector of coefficients for the $j$-th patch. Sparse
 # representations are obtained by enforcing that most coefficients are (near to) zero, for which we will use an
@@ -274,8 +277,8 @@ patch_op = mrpro.operators.PatchOp(
 # norm constraint, increasing the dictionary magnitude could arbitraril reduce the sparsity penalty without changing the
 # synthesized patches.
 #
-# `SynthesisDictionaryOp` stores atoms in a tensor of shape `(n_atoms, *patch_size)` and synthesizes patches from
-# their coefficients.
+# `mrpro.operators.SynthesisDictionaryOp` stores atoms in a tensor of shape `(n_atoms, *patch_size)` and synthesizes
+# patches from their coefficients.
 # Passing a `torch.nn.Parameter` allows us to optimize the dictionary using PyTorch's automatic differentiation and
 # optimizers.
 
@@ -308,8 +311,8 @@ optimizer = torch.optim.SGD(synthesis_dictionary_op.parameters(), lr=learning_ra
 #
 # For a fixed image, we consider the dictionary learning problem
 #
-# $$\min_{D,\{\gamma_j\}_j}\frac12\sum_j\|D\gamma_j-R_jx\|_2^2
-# +\frac{\alpha}{\lambda} \sum_j\|\gamma_j\|_1 \qquad \text{ such that } \qquad \forall k: \, \|d_k\|_2=1.$$
+# $$\min_{D,\{\gamma_j\}_j}\frac12\sum_j\|R_jx-D\gamma_j\|_2^2
+# +\frac{\alpha}{\lambda} \sum_j\|\gamma_j\|_1 \quad \text{s.t.} \quad \forall k: \, \|d_k\|_2=1.$$
 #
 # Here, $\alpha/\lambda$ controls the sparsity of the patch representations. The problem is nonconvex jointly in $D$
 # and $\{\gamma_j\}_j$. We alternate between two simpler subproblems, keeping one variable fixed while updating the
@@ -322,10 +325,10 @@ optimizer = torch.optim.SGD(synthesis_dictionary_op.parameters(), lr=learning_ra
 # $$\min_{\{\gamma_j\}_j} \sum_j \Big( f_j(\gamma_j)+ g_j(\gamma_j)\Big),$$
 #
 # with
-# $f_j(\gamma_j)=\frac12\|D\gamma_j-R_jx\|_2^2,\qquad g_j(\gamma_j)=\frac{\alpha}{\lambda}\|\gamma_j\|_1.$
+# $f_j(\gamma_j)=\frac12\|R_jx-D\gamma_j\|_2^2,\qquad g_j(\gamma_j)=\frac{\alpha}{\lambda}\|\gamma_j\|_1.$
 #
-# We solve the resulting problem using the proximal gradient descent `pgd` with accelerated, convergent-iterates updates
-# and a step size based on the operator norm.
+# We solve the resulting problem using the proximal gradient descent `mrpro.algorithms.optimizers.pgd` with accelerated,
+# convergent-iterates updates and a step size based on the dictionary operator norm.
 
 
 # %%
@@ -371,7 +374,7 @@ def sparse_coding(
 # Keeping the coefficients fixed and the image fixed, the dictionary can be updated using projected gradient descent
 # to minimize the problem
 #
-# $$\min_{D}\sum_j \frac12\|Ds_j-R_j x\|_2^2 \qquad \text{ such that } \qquad \forall k: \quad \|d_k\|_2=1.$$
+# $$\min_{D}\sum_j \frac12\|R_j x-D\gamma_j\|_2^2 \quad \text{s.t.} \quad \forall k: \quad \|d_k\|_2=1.$$
 #
 # We use PyTorch's SGD optimizer for the gradient step and normalize each atom immediately afterwards by projecting the
 # dictionary onto the unit sphere. The loss is monitored to ensure that the dictionary update is effective.
@@ -439,7 +442,7 @@ def approximate_image(image: torch.Tensor, regularization_weight: float, n_itera
 # The dictionary-based approximation is not necessarily consistent with the measurements. We therefore update the image
 # by solving
 #
-# $$\min_x\frac12\|Ax-y\|_2^2 + \frac{\lambda}{2}\sum_j \|Ds_j-R_j x\|_2^2.$$
+# $$\min_x\frac12\|Ax-y\|_2^2 + \frac{\lambda}{2}\sum_j \|R_j x-D\gamma_j\|_2^2.$$
 #
 # After some calculations, one can show that the first-order optimality condition yields the linear system
 #
@@ -448,9 +451,8 @@ def approximate_image(image: torch.Tensor, regularization_weight: float, n_itera
 # where $\sum_j R_j^T D \gamma_j$ corresponds to the image that is reassembled from the sparse approximation of all
 # patches using the trained dictionary.
 #
-# For $\lambda>0$, the system operator is Hermitian positive definite. We can therefore solve it using conjugate
-# gradients (`cg`).
-#
+# For $\lambda>0$, the system operator is Hermitian positive definite. We can therefore solve it using a conjugate
+# gradient method ()`mrpro.algorithms.optimizers.cg`).
 
 # %%
 regularization_weight = 3.0
@@ -528,7 +530,7 @@ for outer_iteration in range(n_outer_iterations):
 #
 # We show the zero-filled reconstruction, the dictionary learning-based reconstruction and, for the sake of
 # comparison, a total variation regularized reconstruction, which is explained in more detail in
-# <project:tv_minimization_reconstruction_pdhg.ipynb>
+# <project:tv_minimization_reconstruction_pdhg.ipynb>.
 #
 # Since no fully sampled high-resolution reference is available in this example, apparent sharpening must not be
 # interpreted as verified recovery of anatomical detail. The unmeasured Fourier coefficients are inferred from the
@@ -595,9 +597,10 @@ plt.show()
 # ## Next Steps
 #
 # This example demonstrates how `MRpro`'s operator abstraction can be used to construct a dictionary learning-based
-# reconstruction algorithm from reusable components. Patch extraction and aggregation are implemented using `PatchOp`,
-# sparse synthesis using `SynthesisDictionaryOp`, sparse coding using `pgd`, dictionary adaptation using PyTorch and
-# a projection, and data consistency using `FourierOp` and `cg`.
+# reconstruction algorithm from reusable components. Patch extraction and aggregation are implemented using
+# `mrprop.operators.PatchOp`, sparse synthesis using `mrprop.operators.SynthesisDictionaryOp`,
+# sparse coding using `mrpro.algorithms.optimiters.pgd`, dictionary adaptation using PyTorch and
+# a projection, and data consistency using `mrpro.operators.FourierOp` and `mrpro.algorithms.optimizers.cg`.
 #
 # Possible extensions include different patch sizes, complex-valued dictionaries, and multi-coil forward models.
 #
