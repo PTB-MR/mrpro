@@ -14,7 +14,7 @@ jobs:
       docker_changed: ${{ steps.filter.outputs.docker }}
     steps:
       - name: Checkout mrpro repo
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Check if files in docker or the workflow file have been modified
         uses: dorny/paths-filter@v4
@@ -35,7 +35,7 @@ jobs:
       packages: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
@@ -69,7 +69,7 @@ jobs:
       options: --user runner
     steps:
       - name: Checkout repo
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Install mrpro and test dependencies
         run: pip install ".[tests]" pytest-github-actions-annotate-failures

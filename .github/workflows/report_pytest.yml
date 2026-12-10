@@ -61,7 +61,7 @@ jobs:
       - name: Post PyTest Coverage Comment
         id: coverage_comment
         if: steps.download.outcome == 'success'
-        uses: MishaKav/pytest-coverage-comment@v1.7.1
+        uses: MishaKav/pytest-coverage-comment@v1.13.1
         with:
           issue-number: ${{ steps.pr-context.outputs.number }}
           pytest-coverage-path: pytest-coverage.txt
@@ -108,13 +108,13 @@ jobs:
 
       - name: Post PyTest Coverage Comment on push main
         id: coverage_comment
-        uses: MishaKav/pytest-coverage-comment@v1.7.1
+        uses: MishaKav/pytest-coverage-comment@v1.13.1
         with:
           pytest-coverage-path: pytest-coverage.txt
           junitxml-path: pytest.xml
 
       - name: Create Coverage Badge on Main Branch Push
-        uses: schneegans/dynamic-badges-action@v1.8.0
+        uses: schneegans/dynamic-badges-action@v1.9.0
         with:
           auth: ${{ secrets.GIST_SECRET }}
           gistID: 48e334a10caf60e6708d7c712e56d241
