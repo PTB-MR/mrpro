@@ -579,19 +579,33 @@ show_dictionary(dictionary, 'Learned dictionary', n_show=8)
 # comparable across subsets and need not decrease monotonically.
 # The relative image change provides some insight, but does not establish convergence of the overall algorithm.
 
+
 # %%
-fig, axes = plt.subplots(1, 3, figsize=(16, 4))
-axes[0].plot(patch_losses)
-axes[0].set(xlabel='Dictionary update steps', ylabel='Patch approximation loss')
-axes[1].plot(l1_losses)
-axes[1].set(xlabel='Sparse coding update steps', ylabel=r'$\ell_1$ coefficients loss')
-iterations = range(1, n_outer_iterations + 1)
-axes[2].plot(iterations, relative_changes, marker='o')
-axes[2].set(xlabel='Outer iteration', ylabel='Relative image change')
-for ax in axes:
-    ax.grid(alpha=0.2)
-fig.tight_layout()
-plt.show()
+# %% tags=["hide-cell"] mystnb={"code_prompt_show": "Show metrics tracking details"}
+def show_losses() -> None:
+    """Show metrics that were tracked during the reconstruction."""
+    fig, axes = plt.subplots(1, 3, figsize=(16, 4))
+    label_size = 22
+    tick_size = 18
+    axes[0].plot(patch_losses, linewidth=2)
+    axes[0].set_xlabel('Dictionary update steps', fontsize=label_size)
+    axes[0].set_ylabel('Patch approximation loss', fontsize=label_size)
+    axes[1].plot(l1_losses, linewidth=2)
+    axes[1].set_xlabel('Sparse coding update steps', fontsize=label_size)
+    axes[1].set_ylabel(r'$\ell_1$ coefficients loss', fontsize=label_size)
+    iterations = range(1, n_outer_iterations + 1)
+    axes[2].plot(iterations, relative_changes, linewidth=2)
+    axes[2].set_xlabel('Outer iterations', fontsize=label_size)
+    axes[2].set_ylabel('Relative image change', fontsize=label_size)
+    for ax in axes:
+        ax.grid(alpha=0.4)
+        ax.tick_params(axis='both', labelsize=tick_size)
+    fig.tight_layout()
+    plt.show()
+
+
+# %%
+show_losses()
 
 # %% [markdown]
 # ## Next Steps
