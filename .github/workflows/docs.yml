@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout mrpro repo
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - id: set-matrix
         run: |
@@ -48,7 +48,7 @@ jobs:
         notebook_path: ${{ fromJson(needs.get_notebooks.outputs.notebook_paths) }}
     steps:
       - name: Checkout repo
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Install mrpro and dependencies
         run: pip install --upgrade --upgrade-strategy "eager" -e .[notebooks]
@@ -99,7 +99,7 @@ jobs:
           echo "IPYNB_EXECUTED=$(basename $notebook)" >> $GITHUB_OUTPUT
 
       - name: Upload notebook
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         if: always()
         with:
           name: ${{ steps.artifact_names.outputs.ARTIFACT_NAME }}
@@ -116,7 +116,7 @@ jobs:
       options: --user runner
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0 # fetch history for github links
           fetch-tags: true
@@ -126,7 +126,7 @@ jobs:
 
       - name: Download executed notebook ipynb files
         id: download
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           path: ./docs/source/_notebooks/
           merge-multiple: true
@@ -138,7 +138,7 @@ jobs:
 
       - name: Upload documentation artifact
         id: upload_docs
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: Documentation
           path: docs/build/html/
@@ -151,7 +151,7 @@ jobs:
 
       - name: Upload docs-metadata artifact
         if: always()
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: artifact_url
           path: artifact_url

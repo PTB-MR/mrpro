@@ -14,10 +14,10 @@ jobs:
       docker_changed: ${{ steps.filter.outputs.docker }}
     steps:
       - name: Checkout mrpro repo
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Check if files in docker or the workflow file have been modified
-        uses: dorny/paths-filter@v3
+        uses: dorny/paths-filter@v4
         id: filter
         with:
           filters: |
@@ -35,20 +35,20 @@ jobs:
       packages: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Login to GitHub Packages
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ptb-mr
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push Docker image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           cache-from: type=gha
@@ -69,7 +69,7 @@ jobs:
       options: --user runner
     steps:
       - name: Checkout repo
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Install mrpro and test dependencies
         run: pip install ".[tests]" pytest-github-actions-annotate-failures
@@ -89,7 +89,7 @@ jobs:
       packages: write
     steps:
       - name: Login to GitHub Packages
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ptb-mr
