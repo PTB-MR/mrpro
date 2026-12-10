@@ -103,7 +103,7 @@ F. F. Zimmermann\*, P. Schuenke\*, C. S. Aigner, B. A. Bernhardt, M. Guastini, J
 
 - J. Hammacher, C. Kolbitsch, and P. Schuenke, **"Pure steady-state CEST"**, *Magnetic Resonance Imaging*, 2025. [![DOI](https://img.shields.io/badge/DOI-10.1016%2Fj.mri.2025.110506-blue)](https://doi.org/10.1016/j.mri.2025.110506)
 
-- J. I. Tamir, M. Blumenthal, J. Wang, T. Oved, E. Shimron, and M. Zaiss, **"MRI acquisition and reconstruction cookbook: recipes for reproducibility, served with real-world flavour"**, *MAGMA*, 2025. [![DOI](https://img.shields.io/badge/DOI-10.1007%2Fs10334--025--01236--4-blue)](https://doi.org/10.1007/s10334-025-01236-4) <!-- # noqa: typos -->
+- J. I. Tamir, M. Blumenthal, J. Wang, T. Oved, E. Shimron, and M. Zaiss, **"MRI acquisition and reconstruction cookbook: recipes for reproducibility, served with real-world flavour"**, *Magnetic Resonance Materials in Physics, Biology and Medicine*, 2025. [![DOI](https://img.shields.io/badge/DOI-10.1007%2Fs10334--025--01236--4-blue)](https://doi.org/10.1007/s10334-025-01236-4) <!-- # noqa: typos -->
 
 
 ## Contributing
