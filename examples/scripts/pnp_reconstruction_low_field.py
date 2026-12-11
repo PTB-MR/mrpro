@@ -6,12 +6,14 @@
 # Here, we use the Plug-and-Play (PnP) priors for model based reconstruction
 # [[Venkatakrishnan, Bouman \& Wohlberg, IEEE GlobalSIP 2013](https://doi.org/10.1109/GlobalSIP.2013.6737048)].
 #
-# Let $y$ denote the k-space data of the image $x_{\mathrm{true}}$ sampled with an acquisition model $A$
-# (Fourier transform, coil sensitivity maps, ...), i.e the forward problem is given as
+# We consider a Low Field (LF) MR image reconstruction problem in which only the central region of k-space has been
+# acquired. Consider the linear model
 #
-# $ y = Ax_{\mathrm{true}} + n, $
+# $$y = Ax_{\mathrm{true}} + n,$$
 #
-# where $n$ describes complex Gaussian noise.
+# where $x_{\mathrm{true}}$ is the unknown high-resolution image, $y$ denotes the acquired single-coil 2D Cartesian
+# k-space data, and $n$ represents measurement noise. In this example, $A=MF$, where $F$ is the Fourier transform on the
+# target grid and $M$ restricts the result to the acquired central k-space region.
 #
 # The formulation of a regularized image reconstruction with the general regulariser $\beta s(v)$ is
 #
@@ -62,8 +64,7 @@
 
 # %% [markdown]
 # ## Load data
-# We use the same 50 mT low-field data (Leiden University Medical Center) as in the PnP low-field example.
-
+# We use data acquired at a 50 mT low-field MR scanner (Leiden University Medical Center).
 
 # %% tags=["hide-cell"]  mystnb={"code_prompt_show": "Show download details"}
 # Download raw data from Zenodo
@@ -78,6 +79,11 @@ data_folder = Path(tmp.name)
 zenodo_get.download(record='15348115', retry_attempts=5, output_dir=data_folder, file_glob=('t2_data_2d.mrd',))
 kdata = mrpro.data.KData.from_file(data_folder / 't2_data_2d.mrd', mrpro.data.traj_calculators.KTrajectoryCartesian())
 
+# To increase the reconstructed resolution we adapt the encoding matrix and recon matrix size
+kdata.header.encoding_matrix.x = 240
+kdata.header.encoding_matrix.y = 200
+kdata.header.recon_matrix.x = 240
+kdata.header.recon_matrix.y = 200
 
 # %% [markdown]
 # ### Comparison reconstructions
@@ -96,8 +102,10 @@ img_direct = recon(kdata)
 # texture.
 
 # %%
-# create DCT filters and remove the first constant filter
-kernel = mrpro.utils.filters.dct_filters(kernel_size=(9, 9))[1:]
+# create DCT filters
+kernel = mrpro.utils.filters.dct_filters(kernel_size=(9, 9))
+# Remove the first constant filter
+kernel = kernel[1:]
 
 conv_synthesis_op = mrpro.operators.ConvSynthesisDictionaryOp(kernel, pad_mode='circular')
 
@@ -112,7 +120,7 @@ conv_synthesis_op = mrpro.operators.ConvSynthesisDictionaryOp(kernel, pad_mode='
 # %%
 import torch
 
-low_pass_parameter = 1.0
+low_pass_parameter = 4.0
 regularization_weight = 0.1
 
 
@@ -156,7 +164,7 @@ def show_images(*images: torch.Tensor, titles: list[str] | None = None) -> None:
     n_images = len(images)
     _, axes = plt.subplots(1, n_images, squeeze=False, figsize=(n_images * 3, 3))
     for i in range(n_images):
-        axes[0][i].imshow(np.rot90(images[i].numpy(), -1), cmap='gray')
+        axes[0][i].imshow(np.rot90(images[i].numpy(), -1), cmap='gray', vmin=0, vmax=0.12)
         axes[0][i].axis('off')
         if titles:
             axes[0][i].set_title(titles[i])
