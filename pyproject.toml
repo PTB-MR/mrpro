@@ -238,6 +238,7 @@ arange = "arange" # torch.arange
 Ba = "Ba"
 wht = "wht"       # Brainweb tissue class
 nd = "nd"         # pad_nd function from torchnd
+Pn = "Pn"         # Pn in PnP (Plug and Play)
 gaus = "gaus"     # Gaussian wavelet
 
 [tool.typos.files]
