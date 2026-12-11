@@ -28,7 +28,8 @@
 # $ \mathcal{F}(x,v,u) = \frac{1}{2}||Ax - y||_2^2 +  \beta s(v) + \frac{\lambda}{2}||x-v+u||_2^2 -
 #  \frac{\lambda}{2}||u||_2^2 \quad \quad \quad (1)$
 #
-# for the variables $x$ and $v$ and the scaled dual variable $u$. An ADMM algorithm can then be used to minimize the augmented Lagrangian in three steps
+# for the variables $x$ and $v$ and the scaled dual variable $u$. An ADMM algorithm can then be used to minimize the
+# augmented Lagrangian in three steps
 # three steps:
 #
 # $x_{k+1} = \arg\min_x  \frac{1}{2}||Ax - y||_2^2 + \frac{\lambda}{2}||x-v_k+u_k||_2^2 \quad \quad \quad (2a)$
@@ -37,7 +38,10 @@
 #
 # $u_{k+1} = u_k + (x_{k+1} - v_{k+1}).  \quad \quad \quad (2c)$
 #
-# In PnP methods, the idea is to identify the step in (2b) as a Gaussian denoising problem of the quantity $x+u$ regularized by the functional $\beta s$. One then replaces the proximal step $\mathrm{prox}_{\beta s}(x+u)$ with the application of an arbitrary denoiser $H(x+u)$. By doing so, one can circumvent explicitly specifying the regularizational functional $s$. Therefore, PnP methods are a form of implicit regularization. 
+# In PnP methods, the idea is to identify the step in (2b) as a Gaussian denoising problem of the quantity $x+u$
+# regularized by the functional $\beta s$. One then replaces the proximal step $\mathrm{prox}_{\beta s}(x+u)$ with
+# the application of an arbitrary denoiser $H(x+u)$. By doing so, one can circumvent explicitly specifying the
+# regularizational functional $s$. Therefore, PnP methods are a form of implicit regularization.
 #
 # $v_{k+1} = H(x_{k+1} + u_k)$
 #
@@ -54,11 +58,13 @@
 #
 # Given a noisy image $x_{\mathrm{noisy}}$, first we split off a smooth low-pass part
 #
-# $ x_{\mathrm{low}} = \arg\min_x \frac{1}{2}\|x - x_{\mathrm{noisy}}\|_2^2 + \frac{\beta}{2}\|\nabla x\|_2^2, \quad \quad \quad (3)$
+# $ x_{\mathrm{low}} = \arg\min_x \frac{1}{2}\|x - x_{\mathrm{noisy}}\|_2^2 + \frac{\beta}{2}\|\nabla x\|_2^2,
+# \quad \quad \quad (3)$
 #
 # then find a sparse code for the remaining high-pass part with FISTA
 #
-# $ s^\ast = \arg\min_s \frac{1}{2}\|Ds - (x_{\mathrm{noisy}} - x_{\mathrm{low}})\|_2^2 + \lambda\|s\|_1, \quad \quad \quad (4)$
+# $ s^\ast = \arg\min_s \frac{1}{2}\|Ds - (x_{\mathrm{noisy}} - x_{\mathrm{low}})\|_2^2 + \lambda\|s\|_1,
+# \quad \quad \quad (4)$
 #
 # and return $x^\ast = D s^\ast + x_{\mathrm{low}}$.
 
@@ -79,7 +85,7 @@ data_folder = Path(tmp.name)
 zenodo_get.download(record='15348115', retry_attempts=5, output_dir=data_folder, file_glob=('t2_data_2d.mrd',))
 kdata = mrpro.data.KData.from_file(data_folder / 't2_data_2d.mrd', mrpro.data.traj_calculators.KTrajectoryCartesian())
 
-# To increase the reconstructed resolution we adapt the encoding matrix and recon matrix size
+# To increase the reconstructed resolution we adapt the encoding matrix and recon matrix size by a factor 2.
 kdata.header.encoding_matrix.x = 240
 kdata.header.encoding_matrix.y = 200
 kdata.header.recon_matrix.x = 240
@@ -97,9 +103,9 @@ img_direct = recon(kdata)
 
 # %% [markdown]
 # ## Set up the convolutional synthesis dictionary operator
-# As filters for the convolutional synthesis operator $D$, we use a 2D DCT basis with a kernel size of 9x9. The first DCT filter is constant (it only represents the
-# mean value), so we remove it. The remaining 80 filters are all zero-mean, i.e. they describe local image structure and
-# texture.
+# As filters for the convolutional synthesis operator $D$, we use a 2D DCT basis with a kernel size of 9x9. The first
+# DCT filter is constant (it only represents the mean value), so we remove it. The remaining 80 filters are all
+# zero-mean, i.e. they describe local image structure and texture.
 
 # %%
 # create DCT filters
@@ -176,6 +182,6 @@ show_images(
     img_direct.rss().squeeze(),
     img_csd_denoised.abs().squeeze(),
     img_pnp_csd.rss().squeeze(),
-    titles=['Direct', 'CSD denoising', 'PnP Reconstruction (CSD)'],
+    titles=['Direct', 'Denoising', 'PnP Reconstruction'],
 )
 # %%
