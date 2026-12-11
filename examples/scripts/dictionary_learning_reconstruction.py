@@ -614,7 +614,7 @@ assert l1_losses[0] > l1_losses[-1]
 #
 # This example demonstrates how `MRpro`'s operator abstraction can be used to construct a dictionary learning-based
 # reconstruction algorithm from reusable components. Patch extraction and aggregation are implemented using
-# `mrprop.operators.PatchOp`, sparse synthesis using `mrprop.operators.SynthesisDictionaryOp`,
+# `mrpro.operators.PatchOp`, sparse synthesis using `mrpro.operators.SynthesisDictionaryOp`,
 # sparse coding using `mrpro.algorithms.optimizers.pgd`, dictionary adaptation using PyTorch and
 # a projection, and data consistency using `mrpro.operators.FourierOp` and `mrpro.algorithms.optimizers.cg`.
 #
