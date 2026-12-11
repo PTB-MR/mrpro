@@ -47,8 +47,8 @@
 # the dictionary $D$ and a proximal gradient descent to update the sparse codes $\{\gamma_j\}_j$. Problem (3) is
 # solved by a conjugate gradient method to increase data consistency of the intermediate image estimates.
 
-# We apply the algorithm to reconstruct a low-resolution T2-weighted image of a human brain acquired at 0.55T with an
-# OSI$^2$ ONE scanner.
+# We apply the algorithm to reconstruct a low-resolution T2-weighted image of a human brain acquired at 0.50T with an
+# OSI$^2$ ONE scanner (Leiden University Medical Center).
 #
 # If a GPU is available, the script will run on it to speed up the computations. Otherwise, it will run on the CPU.
 
@@ -77,46 +77,40 @@ kdata = mrpro.data.KData.from_file(
 #
 # First, we reconstruct the image at the acquired resolution using
 # `~mrpro.algorithms.reconstruction.DirectReconstruction` (see <project:direct_reconstruction.ipynb>).
-# We normalize both the image and the measurements by the same factor to make the regularization parameters easier to
-# interpret.
 
 # %%
-direct_reconstruction = mrpro.algorithms.reconstruction.DirectReconstruction(kdata).to(device)
-low_resolution = direct_reconstruction(kdata)
-scale = low_resolution.data.abs().max().clamp_min(1e-12)
-kdata.data = kdata.data / scale
-low_resolution.data = low_resolution.data / scale
+direct_reconstruction_low_res = mrpro.algorithms.reconstruction.DirectReconstruction(kdata).to(device)
+low_resolution = direct_reconstruction_low_res(kdata)
 
 # %% [markdown]
-# We double the matrix size in both spatial directions while retaining the original Cartesian sampling coordinates.
-# `~mrpro.operators.FourierOp` maps the larger image to the acquired k-space grid; its adjoint provides our
+# We then double the matrix size in both spatial directions while retaining the original Cartesian sampling coordinates.
+# We normalize both the image and the measurements by the same factor to make the regularization parameters easier to
+# interpret.
+# `~mrpro.operators.FourierOp` now maps the larger image to the acquired k-space grid; its adjoint provides our
 # initial estimate.
 
 # %%
+# To increase the reconstructed resolution we adapt the encoding matrix and recon matrix size by a factor 2.
+kdata.header.encoding_matrix.x = 240
+kdata.header.encoding_matrix.y = 200
+kdata.header.recon_matrix.x = 240
+kdata.header.recon_matrix.y = 200
 
-import torch
+direct_reconstruction_high_res = mrpro.algorithms.reconstruction.DirectReconstruction(kdata).to(device)
+adjoint_image_recon = direct_reconstruction_high_res(kdata)
+scale = adjoint_image_recon.data.abs().max().clamp_min(1e-12)
+kdata.data = kdata.data / scale
+adjoint_image_recon.data = adjoint_image_recon.data / scale
+adjoint_image = adjoint_image_recon.data
 
-super_resolution_factor = 2
-ny, nx = kdata.data.shape[-2:]
-recon_matrix = encoding_matrix = mrpro.data.SpatialDimension(
-    z=1, y=super_resolution_factor * ny, x=super_resolution_factor * nx
-)
-traj = mrpro.data.traj_calculators.KTrajectoryCartesian()(
-    n_k0=nx,
-    k0_center=nx // 2,
-    k1_idx=(torch.arange(ny) - ny // 2)[..., None, None, :, None],
-    k1_center=0,
-    k2_idx=torch.tensor(0),
-    k2_center=0,
-)
-fourier_op = mrpro.operators.FourierOp(recon_matrix=recon_matrix, encoding_matrix=encoding_matrix, traj=traj).to(device)
-(adjoint_image,) = fourier_op.H(kdata.data)
-
+fourier_op = direct_reconstruction_high_res.fourier_op
 
 # %% tags=["hide-cell"] mystnb={"code_prompt_show": "Show image plotting details"}
+
 import math
 
 import matplotlib.pyplot as plt
+import torch
 
 
 def show_images(*images: torch.Tensor, titles: list[str], vmax: float, cmap: str = 'gray') -> None:
@@ -140,7 +134,7 @@ def show_images(*images: torch.Tensor, titles: list[str], vmax: float, cmap: str
 # %%
 vmax = 0.6 * adjoint_image.abs().max().item()
 show_images(
-    low_resolution.data / super_resolution_factor,
+    low_resolution.data / (2 * scale),
     adjoint_image,
     titles=['Acquired resolution', 'Zero-filled reconstruction'],
     vmax=vmax,
@@ -188,7 +182,7 @@ def show_dictionary(
         n_rows,
         n_cols,
         squeeze=False,
-        figsize=(n_cols * 0.6, n_rows * 0.6),
+        figsize=(n_cols * 0.3, n_rows * 0.3),
     )
 
     for i, ax in enumerate(axes.flat):
@@ -196,7 +190,7 @@ def show_dictionary(
             ax.imshow(atoms[i], cmap='gray', vmin=-limit, vmax=limit)
         ax.axis('off')
 
-    fig.suptitle(title, fontsize=24, y=1.01)
+    fig.suptitle(title, fontsize=12, y=1.01)
     fig.tight_layout(pad=0.2)
     plt.show()
 
@@ -240,8 +234,10 @@ synthesis_dct_dictionary_op = mrpro.operators.SynthesisDictionaryOp(dct_dictiona
 show_dct_linear_combination(random_dct_approximation_patch, coefficients)
 
 # %% [markdown]
-# Identifying which of the coefficients must be non zero for each of the image patches is the task of sparse coding,
-# which we will see next.
+# In the previous image, we combined a few atoms of the 2D DCT dictionary using a chosen sparse coefficient vector. In
+# practice, however, we encounter the opposite situation. We have a (possibly noisy) patch and want to approximate it
+# using the dictionary. Identifying which of the coefficients must be non zero for each of the image patches is the
+# task of sparse coding, which we will see next.
 
 # Also, instead of representing the image patches using a pre-defined dictionary like the shown DCT dictionary, we will
 # learn the dictionary during the reconstruction.
@@ -306,6 +302,7 @@ dictionary = next(synthesis_dictionary_op.parameters())
 learning_rate = 1e-2
 optimizer = torch.optim.SGD(synthesis_dictionary_op.parameters(), lr=learning_rate)
 
+
 # %% [markdown]
 # ## Learning a dictionary from image patches
 #
@@ -329,8 +326,6 @@ optimizer = torch.optim.SGD(synthesis_dictionary_op.parameters(), lr=learning_ra
 #
 # We solve the resulting problem using the proximal gradient descent `mrpro.algorithms.optimizers.pgd` with accelerated,
 # convergent-iterates updates and a step size based on the dictionary operator norm.
-
-
 # %%
 @torch.no_grad()
 def sparse_coding(
@@ -455,8 +450,8 @@ def approximate_image(image: torch.Tensor, regularization_weight: float, n_itera
 # gradient method ()`mrpro.algorithms.optimizers.cg`).
 
 # %%
-regularization_weight = 3.0
-sparsity_weight = 0.048
+regularization_weight = 2.0
+sparsity_weight = 0.1
 system_op = fourier_op.H @ fourier_op + regularization_weight * mrpro.operators.IdentityOp().to(device)
 
 
@@ -489,7 +484,7 @@ def data_consistency(denoised_image: torch.Tensor, regularization_weight: float)
 # %%
 n_outer_iterations = 6
 n_dictionary_learning_iterations = 24
-n_projected_gradient_descent_iterations = 192
+n_projected_gradient_descent_iterations = 256
 n_sparse_coding_iterations_rand_patches = 96
 n_sparse_coding_iterations_all_patches = 192
 n_random_patches = 16000
@@ -537,7 +532,7 @@ for outer_iteration in range(n_outer_iterations):
 # prior.
 
 # %% tags=["hide-cell"] mystnb={"code_prompt_show": "Show TV reconstruction details"}
-regularization_tv = 5e-2
+regularization_tv = 1e-1
 f_1 = mrpro.operators.functionals.L2NormSquared(target=kdata.data)
 f_2 = regularization_tv * mrpro.operators.functionals.L1NormViewAsReal()
 f = mrpro.operators.ProximableFunctionalSeparableSum(f_1, f_2)
@@ -600,7 +595,7 @@ def show_losses() -> None:
     for ax in axes:
         ax.grid(alpha=0.4)
         ax.tick_params(axis='both', labelsize=tick_size)
-    fig.tight_layout()
+    fig.subplots_adjust(wspace=0.6)
     plt.show()
 
 
@@ -608,12 +603,19 @@ def show_losses() -> None:
 show_losses()
 
 # %% [markdown]
+# Since during the reconstruction, we also learned a sparse representation of the image patches, we test whether
+# the $\ell_1$-norm of the coefficients at the end of the reconstruction is smaller than the one at the beginning of
+# the reconstruction.
+assert l1_losses[0] > l1_losses[-1]
+
+
+# %% [markdown]
 # ## Next Steps
 #
 # This example demonstrates how `MRpro`'s operator abstraction can be used to construct a dictionary learning-based
 # reconstruction algorithm from reusable components. Patch extraction and aggregation are implemented using
 # `mrprop.operators.PatchOp`, sparse synthesis using `mrprop.operators.SynthesisDictionaryOp`,
-# sparse coding using `mrpro.algorithms.optimiters.pgd`, dictionary adaptation using PyTorch and
+# sparse coding using `mrpro.algorithms.optimizers.pgd`, dictionary adaptation using PyTorch and
 # a projection, and data consistency using `mrpro.operators.FourierOp` and `mrpro.algorithms.optimizers.cg`.
 #
 # Possible extensions include different patch sizes, complex-valued dictionaries, and multi-coil forward models.
