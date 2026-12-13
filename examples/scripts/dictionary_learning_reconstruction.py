@@ -120,14 +120,7 @@ def show_images(*images: torch.Tensor, titles: list[str], vmax: float, cmap: str
         ax.imshow(image.detach().cpu().abs().squeeze().rot90(-1), cmap=cmap, vmin=0, vmax=vmax)
         ax.set_title(title)
         ax.axis('off')
-    fig.subplots_adjust(
-        left=0,
-        right=1,
-        bottom=0,
-        top=0.92,
-        wspace=-0.3,
-        hspace=0,
-    )
+    fig.subplots_adjust(left=0, right=1, bottom=0, top=0.92, wspace=-0.3, hspace=0)
     plt.show()
 
 
@@ -155,11 +148,7 @@ show_images(
 # %% tags=["hide-cell"] mystnb={"code_prompt_show": "Show dictionary plotting details"}
 
 
-def show_dictionary(
-    dictionary: torch.Tensor,
-    title: str,
-    n_show: int | None = None,
-) -> None:
+def show_dictionary(dictionary: torch.Tensor, title: str, n_show: int | None = None) -> None:
     """Display real-valued dictionary atoms with a common symmetric scale."""
     atoms = dictionary.detach().cpu()
     n_atoms = atoms.shape[0]
@@ -173,12 +162,7 @@ def show_dictionary(
         atoms = atoms[indices]
         n_rows = n_cols = n_show
         n_atoms = atoms.shape[0]
-    fig, axes = plt.subplots(
-        n_rows,
-        n_cols,
-        squeeze=False,
-        figsize=(n_cols * 0.3, n_rows * 0.3),
-    )
+    fig, axes = plt.subplots(n_rows, n_cols, squeeze=False, figsize=(n_cols * 0.3, n_rows * 0.3))
     for i, ax in enumerate(axes.flat):
         if i < n_atoms:
             ax.imshow(atoms[i], cmap='gray', vmin=-limit, vmax=limit)
@@ -329,20 +313,10 @@ def sparse_coding(
 ) -> tuple[torch.Tensor, float]:
     """Compute sparse coefficients for a fixed dictionary."""
     (initial_coefficients,) = synthesis_op.H(centered_patches)
-    f = (
-        0.5
-        * mrpro.operators.functionals.L2NormSquared(
-            target=centered_patches,
-            divide_by_n=False,
-        )
-        @ synthesis_op
-    )
+    f = 0.5 * mrpro.operators.functionals.L2NormSquared(target=centered_patches, divide_by_n=False) @ synthesis_op
     l1 = mrpro.operators.functionals.L1NormViewAsReal(divide_by_n=False)
     g = regularization_weight * l1
-    op_norm = synthesis_op.operator_norm(
-        initial_value=torch.randn_like(initial_coefficients),
-        dim=None,
-    )
+    op_norm = synthesis_op.operator_norm(initial_value=torch.randn_like(initial_coefficients), dim=None)
     stepsize = 0.97 / op_norm.item() ** 2
     (coefficients,) = mrpro.algorithms.optimizers.pgd(
         f=f,
@@ -372,16 +346,10 @@ def sparse_coding(
 
 # %%
 def update_dictionary(
-    centered_patches: torch.Tensor,
-    coefficients: torch.Tensor,
-    max_iterations: int = 100,
-    tolerance: float = 1e-4,
+    centered_patches: torch.Tensor, coefficients: torch.Tensor, max_iterations: int = 100, tolerance: float = 1e-4
 ) -> list[float]:
     """Update dictionary atoms while keeping the coefficients fixed."""
-    functional = 0.5 * mrpro.operators.functionals.L2NormSquared(
-        target=centered_patches,
-        divide_by_n=False,
-    )
+    functional = 0.5 * mrpro.operators.functionals.L2NormSquared(target=centered_patches, divide_by_n=False)
     losses = []
     for _ in range(max_iterations):
         previous_dictionary = dictionary.detach().clone()
