@@ -37,13 +37,14 @@
 # $v_{k+1} = \arg\min_v \beta s(v) + \frac{\lambda}{2}||x_{k+1}-v+u_k||_2^2  \quad \quad \quad (2b)$
 #
 # $u_{k+1} = u_k + (x_{k+1} - v_{k+1}).  \quad \quad \quad (2c)$
-#
+# The denoising step in (2b) therefore reads:
+# $v_{k+1} = H(x_{k+1} + u_k).$
 # In PnP methods, the idea is to identify the step in (2b) as a Gaussian denoising problem of the quantity $x+u$
 # regularized by the functional $\beta s$. One then replaces the proximal step $\mathrm{prox}_{\beta s}(x+u)$ with
 # the application of an arbitrary denoiser $H(x+u)$. By doing so, one can circumvent explicitly specifying the
 # regularizational functional $s$. Therefore, PnP methods are a form of implicit regularization.
 #
-# $v_{k+1} = H(x_{k+1} + u_k)$
+# 
 #
 # The denoiser only has to be a function that maps an image tensor to a tensor of the same shape. In this example, we
 # use a convolutional synthesis dictionary denoiser.
@@ -121,7 +122,7 @@ conv_synthesis_op = mrpro.operators.ConvSynthesisDictionaryOp(kernel, pad_mode='
 # - `low_pass_parameter` ($\beta$ in Eq. (3)): the larger it is, the smoother the low-pass part and the more image
 # content is left for the dictionary to represent.
 # - `regularization_weight` ($\lambda$ in Eq. (4)): the larger it is, the sparser the coefficient maps and thus the
-#   stronger the denoising.
+#   stronger the denoising. Note that a too large $\lambda>0$ will push the coefficients to be exactly zero, so that the denoising effect is purely coming from the image smoothing performed in Eg. (3).
 
 # %%
 import torch
