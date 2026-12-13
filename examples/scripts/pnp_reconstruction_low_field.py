@@ -145,6 +145,7 @@ def csd_denoiser(image: torch.Tensor) -> torch.Tensor:
 
 # %% [markdown]
 # ## Image-based denoising with the dictionary denoiser
+# First, we only apply the convolutional synthesis-based denoising algorithms to the adjoint image. This method reduces the noise but yields an image that possibly lacks data consistence, which we will address by employing the denoiser in the PnP algorithm.
 
 # %%
 img_csd_denoised = csd_denoiser(img_direct.data)
@@ -152,7 +153,7 @@ img_csd_denoised = csd_denoiser(img_direct.data)
 
 # %% [markdown]
 # ## Plug-and-Play (PnP) reconstruction with the dictionary denoiser
-
+Now, we run the PnP for a maximal number of 64 iterations, which will denote the number of times Eqs (2a), (2b) and (2c) are run. We need to set a regularization strength $\lambda>0$ for the PnP algorithm, which we choose to be $\lambda=0.4$.  Eq (2a) is internally solved with a conjugate gradient method, Eq (2b) is replaced by the convolutional synthesis denoiser described above and Eq (2c) is simple arithmetic.
 # %%
 pnp_recon_csd = mrpro.algorithms.reconstruction.PlugAndPlayPriorsReconstruction(
     kdata=kdata, denoiser=csd_denoiser, admm_regularization_strength=0.4, max_iterations=64
