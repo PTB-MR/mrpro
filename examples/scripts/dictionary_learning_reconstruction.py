@@ -17,7 +17,7 @@
 # high-frequency information. We therefore introduce a learned prior.
 
 # %% [markdown]
-# ## Dictionary learning-based reconstruction
+# ## Reconstruction Problem Formulation
 #
 # Dictionary Learning-based reconstruction can be formulated by the following optimization problem
 #
@@ -165,31 +165,24 @@ def show_dictionary(
     n_atoms = atoms.shape[0]
     n_cols = min(14, math.ceil(math.sqrt(n_atoms)))
     n_rows = math.ceil(n_atoms / n_cols)
-
     limit = 0.8 * atoms.abs().max().item()
-
     if n_show is not None:
         if not 1 <= n_show <= min(n_rows, n_cols):
             raise ValueError('n_show must be within the dictionary grid dimensions.')
-
         indices = (torch.arange(n_show)[:, None] * n_cols + torch.arange(n_show)[None, :]).flatten()
-
         atoms = atoms[indices]
         n_rows = n_cols = n_show
         n_atoms = atoms.shape[0]
-
     fig, axes = plt.subplots(
         n_rows,
         n_cols,
         squeeze=False,
         figsize=(n_cols * 0.3, n_rows * 0.3),
     )
-
     for i, ax in enumerate(axes.flat):
         if i < n_atoms:
             ax.imshow(atoms[i], cmap='gray', vmin=-limit, vmax=limit)
         ax.axis('off')
-
     fig.suptitle(title, fontsize=12, y=1.01)
     fig.tight_layout(pad=0.2)
     plt.show()
@@ -497,7 +490,6 @@ relative_changes = []
 
 for outer_iteration in range(n_outer_iterations):
     (patches,) = patch_op(image)
-    optimizer.param_groups[0]['lr'] = learning_rate * 0.8**outer_iteration
     indices = rng.randperm(patches.shape[0]).to(device=patches.device)[:n_random_patches]
     selected = patches[indices]
     centered = selected - selected.mean(dim=(-2, -1), keepdim=True)
@@ -510,7 +502,6 @@ for outer_iteration in range(n_outer_iterations):
         )
         patch_losses.extend(update_dictionary(centered, coefficients, n_projected_gradient_descent_iterations))
         l1_losses.append(l1_loss)
-
     denoised_image = approximate_image(
         image, sparsity_weight / regularization_weight, n_sparse_coding_iterations_all_patches
     )
@@ -532,21 +523,13 @@ for outer_iteration in range(n_outer_iterations):
 # prior.
 
 # %% tags=["hide-cell"] mystnb={"code_prompt_show": "Show TV reconstruction details"}
-regularization_tv = 1e-1
-f_1 = mrpro.operators.functionals.L2NormSquared(target=kdata.data)
-f_2 = regularization_tv * mrpro.operators.functionals.L1NormViewAsReal()
-f = mrpro.operators.ProximableFunctionalSeparableSum(f_1, f_2)
-nabla = mrpro.operators.FiniteDifferenceOp(dim=(-2, -1), mode='forward').to(device)
-stacked_operator = mrpro.operators.LinearOperatorMatrix(((fourier_op,), (nabla,)))
-g = mrpro.operators.functionals.ZeroFunctional()
-
-(tv_reconstruction,) = mrpro.algorithms.optimizers.pdhg(
-    f=f, g=g, operator=stacked_operator, initial_values=(adjoint_image,), max_iterations=128
-)
+tv_reconstruction = mrpro.algorithms.reconstruction.TotalVariationRegularizedReconstruction(
+    kdata, regularization_dim=(-2, -1), regularization_weight=1e-1
+)(kdata)
 # %%
 show_images(
     adjoint_image,
-    tv_reconstruction,
+    tv_reconstruction.data,
     image,
     titles=['Zero-filled', 'TV reconstruction', 'Dictionary learning-based \n reconstruction'],
     vmax=vmax,
