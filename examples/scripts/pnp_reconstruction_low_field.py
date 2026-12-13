@@ -40,11 +40,11 @@
 # The denoising step in (2b) therefore reads:
 # $v_{k+1} = H(x_{k+1} + u_k).$
 # In PnP methods, the idea is to identify the step in (2b) as a Gaussian denoising problem of the quantity $x+u$
-# regularized by the functional $\beta s$. One then replaces the proximal step $\mathrm{prox}_{\beta s}(x+u)$ with
-# the application of an arbitrary denoiser $H(x+u)$. By doing so, one can circumvent explicitly specifying the
-# regularizational functional $s$. Therefore, PnP methods are a form of implicit regularization.
+# regularized by the functional $\beta s$. One then replaces the proximal step $\mathrm{prox}_{\beta s}(x_{k+1}+u_k)$
+# with the application of an arbitrary denoiser $H(x_{k+1}+u_k)$. By doing so, one can circumvent explicitly specifying
+# the regularizational functional $s$. Therefore, PnP methods are a form of implicit regularization.
 #
-# 
+#
 #
 # The denoiser only has to be a function that maps an image tensor to a tensor of the same shape. In this example, we
 # use a convolutional synthesis dictionary denoiser.
@@ -59,12 +59,12 @@
 #
 # Given a noisy image $x_{\mathrm{noisy}}$, first we split off a smooth low-pass part
 #
-# $ x_{\mathrm{low}} = \arg\min_x \frac{1}{2}\|x - x_{\mathrm{noisy}}\|_2^2 + \frac{\beta}{2}\|\nabla x\|_2^2,
+# $ x_{\mathrm{low}} = \arg\min_x \frac{1}{2}\|x - x_{\mathrm{noisy}}\|_2^2 + \frac{\gamma}{2}\|\nabla x\|_2^2,
 # \quad \quad \quad (3)$
 #
 # then find a sparse code for the remaining high-pass part with FISTA
 #
-# $ s^\ast = \arg\min_s \frac{1}{2}\|Ds - (x_{\mathrm{noisy}} - x_{\mathrm{low}})\|_2^2 + \lambda\|s\|_1,
+# $ s^\ast = \arg\min_s \frac{1}{2}\|Ds - (x_{\mathrm{noisy}} - x_{\mathrm{low}})\|_2^2 + \alpha\|s\|_1,
 # \quad \quad \quad (4)$
 #
 # and return $x^\ast = D s^\ast + x_{\mathrm{low}}$.
@@ -119,10 +119,11 @@ conv_synthesis_op = mrpro.operators.ConvSynthesisDictionaryOp(kernel, pad_mode='
 # %% [markdown]
 # ## Set up the denoising algorithm using the convolutional synthesis dictionary operator
 # There are two parameters to tune:
-# - `low_pass_parameter` ($\beta$ in Eq. (3)): the larger it is, the smoother the low-pass part and the more image
+# - `low_pass_parameter` ($\gamma$ in Eq. (3)): the larger it is, the smoother the low-pass part and the more image
 # content is left for the dictionary to represent.
-# - `regularization_weight` ($\lambda$ in Eq. (4)): the larger it is, the sparser the coefficient maps and thus the
-#   stronger the denoising. Note that a too large $\lambda>0$ will push the coefficients to be exactly zero, so that the denoising effect is purely coming from the image smoothing performed in Eg. (3).
+# - `regularization_weight` ($\alpha$ in Eq. (4)): the larger it is, the sparser the coefficient maps and thus the
+#   stronger the denoising. Note that a too large $\alpha>0$ will push the coefficients to be exactly zero, so that the
+# denoising effect is purely coming from the image smoothing performed in Eg. (3).
 
 # %%
 import torch
