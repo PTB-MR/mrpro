@@ -247,8 +247,8 @@ patch_op = mrpro.operators.PatchOp(
 #
 # We initialize the dictionary using randomly selected, centered real-valued image patches. Every atom is normalized to
 # unit Euclidean norm. This removes the scaling ambiguity between dictionary atoms and their coefficients: without a
-# norm constraint, increasing the dictionary magnitude could arbitraril reduce the sparsity penalty without changing the
-# synthesized patches.
+# norm constraint, increasing the dictionary magnitude could arbitrarily reduce the sparsity penalty without changing
+# the synthesized patches.
 #
 # `mrpro.operators.SynthesisDictionaryOp` stores atoms in a tensor of shape `(n_atoms, *patch_size)` and synthesizes
 # patches from their coefficients.
@@ -374,7 +374,7 @@ def update_dictionary(
 # sparse coding problem one last time for all image patches with the updated dictionary.
 #
 # This essentially corresponds to a patch-wise denoising step, for which `MRpro` provides a ready-to-use algorithm, see
-# `mrpro.algorithm.denoiser.patch_based_denoising.py` for more details.
+# `mrpro.algorithm.denoiser.patch_based_denoising` for more details.
 
 
 # %%
@@ -408,7 +408,7 @@ def approximate_image(image: torch.Tensor, regularization_weight: float, n_itera
 # patches using the trained dictionary.
 #
 # For $\lambda>0$, the system operator is Hermitian positive definite. We can therefore solve it using a conjugate
-# gradient method ()`mrpro.algorithms.optimizers.cg`).
+# gradient method (`mrpro.algorithms.optimizers.cg`).
 
 # %%
 regularization_weight = 2.0
@@ -557,6 +557,8 @@ show_losses()
 # Since during the reconstruction, we also learned a sparse representation of the image patches, we test whether
 # the $\ell_1$-norm of the coefficients at the end of the reconstruction is smaller than the one at the beginning of
 # the reconstruction.
+
+# %%
 assert l1_losses[0] > l1_losses[-1]
 
 
@@ -567,9 +569,9 @@ assert l1_losses[0] > l1_losses[-1]
 # reconstruction algorithm from reusable components. Patch extraction and aggregation are implemented using
 # `mrpro.operators.PatchOp`, sparse synthesis using `mrpro.operators.SynthesisDictionaryOp`,
 # sparse coding using `mrpro.algorithms.optimizers.pgd`, dictionary adaptation using PyTorch and
-# a projection, and data consistency using `mrpro.operators.FourierOp` and `mrpro.algorithms.optimizers.cg`.
+# a projection and data consistency using `mrpro.operators.FourierOp` and `mrpro.algorithms.optimizers.cg`.
 #
 # Possible extensions include different patch sizes, complex-valued dictionaries, and multi-coil forward models.
 #
-# Try also out to change the different parameters, such as the number of outer iterations, the size of the patches,
+# Try also to change the different parameters, such as the number of outer iterations, the size of the patches,
 # or the number of dictionary atoms.
