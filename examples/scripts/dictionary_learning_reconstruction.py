@@ -17,7 +17,7 @@
 # high-frequency information. We therefore introduce a learned prior.
 
 # %% [markdown]
-# ## Reconstruction Problem Formulation
+# ## Reconstruction problem formulation
 #
 # Dictionary Learning-based reconstruction can be formulated by the following optimization problem
 #
