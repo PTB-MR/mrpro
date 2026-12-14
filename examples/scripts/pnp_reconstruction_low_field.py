@@ -197,4 +197,5 @@ show_images(
 # %% [markdown]
 # ## Next steps
 # Here we used a convolutional synthesis dictionary denoiser, but any denoiser can be used in the PnP framework.
-# Try using your favourite state-of-the-art off-the shelf Gaussian denoiser, e.g. some convolutional neural network (CNN) trained on low-field MR images.
+# Try using your favorite state-of-the-art off-the shelf Gaussian denoiser, e.g. some convolutional neural network
+# (CNN) trained on low-field MR images.
