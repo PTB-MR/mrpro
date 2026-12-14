@@ -145,7 +145,7 @@ def csd_denoiser(image: torch.Tensor) -> torch.Tensor:
 
 # %% [markdown]
 # ## Image-based denoising with the dictionary denoiser
-# First, we only apply the convolutional synthesis-based denoising algorithms to the adjoint image. This method reduces
+# First, we only apply the convolutional synthesis-based denoising algorithm to the adjoint image. This method reduces
 # the noise but yields an image that possibly lacks data consistence, which we will address by employing the denoiser
 # in the PnP algorithm.
 
@@ -196,5 +196,5 @@ show_images(
 )
 # %% [markdown]
 # ## Next steps
-# Here we used a convolutional synthesis dictionary denoiser, but any denoiser can be used in the PnP framework. For
-# example, a TV-based denoiser or a convolutional neural network (CNN) denoiser trained on low-field MR images.
+# Here we used a convolutional synthesis dictionary denoiser, but any denoiser can be used in the PnP framework.
+# Try using your favourite state-of-the-art off-the shelf Gaussian denoiser, e.g. some convolutional neural network (CNN) trained on low-field MR images.
