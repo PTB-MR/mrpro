@@ -4,7 +4,6 @@ from collections.abc import Sequence
 
 import torch
 
-from mrpro.operators.EinsumOp import EinsumOp
 from mrpro.operators.LinearOperator import LinearOperator
 from mrpro.operators.RearrangeOp import RearrangeOp
 
@@ -95,13 +94,12 @@ class AnalysisDictionaryOp(LinearOperator):
         additional_info = {
             f'd{d}' if d >= 0 else f'dm{-d}': size for d, size in zip(self.dim, patch_shape, strict=True)
         }
-
-        rearr_op = RearrangeOp(build_rearrange_and_flatten_pattern(self.dim), dict(additional_info))
-        einsum_op = EinsumOp(
-            dictionary.flatten(start_dim=1),
-            einsum_rule='i j, ... j -> ... i',
+        self.rearrange_op = RearrangeOp(
+            build_rearrange_and_flatten_pattern(self.dim),
+            dict(additional_info),
         )
-        self.dictionary_op = einsum_op @ rearr_op
+
+        self.dictionary = dictionary
 
     def __call__(self, x: torch.Tensor) -> tuple[torch.Tensor]:
         """Apply dictionary analysis operation to input patches.
@@ -126,7 +124,11 @@ class AnalysisDictionaryOp(LinearOperator):
             Prefer calling the instance of the AnalysisDictionaryOp operator as ``operator(x)`` over
             directly calling this method. See this PyTorch `discussion <https://discuss.pytorch.org/t/is-model-forward-x-the-same-as-model-call-x/33460/3>`_.
         """
-        return self.dictionary_op(x)
+        (x,) = self.rearrange_op(x)
+        dtype = torch.promote_types(self.dictionary.dtype, x.dtype)
+        dictionary = self.dictionary.flatten(start_dim=1).to(dtype=dtype)
+        x = x.to(dtype=dtype)
+        return (torch.einsum('ij,...j->...i', dictionary, x),)
 
     def adjoint(self, y: torch.Tensor) -> tuple[torch.Tensor]:
         """Apply adjoint of AnalysisDictionaryOp.
@@ -143,4 +145,8 @@ class AnalysisDictionaryOp(LinearOperator):
         -------
             Patches in the original dimension layout.
         """
-        return self.dictionary_op.adjoint(y)
+        dtype = torch.promote_types(self.dictionary.dtype, y.dtype)
+        dictionary = self.dictionary.flatten(start_dim=1).to(dtype=dtype)
+        y = y.to(dtype=dtype)
+        y = torch.einsum('ij,...i->...j', dictionary.conj(), y)
+        return self.rearrange_op.adjoint(y)
