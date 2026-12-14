@@ -194,6 +194,7 @@ show_images(
     img_pnp_csd.rss().squeeze(),
     titles=['Direct', 'Denoising', 'PnP Reconstruction'],
 )
+
 # %% [markdown]
 # ## Next steps
 # Here we used a convolutional synthesis dictionary denoiser, but any denoiser can be used in the PnP framework.
