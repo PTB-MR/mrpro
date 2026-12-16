@@ -61,12 +61,14 @@ SBATCH_SUBMIT_COMMAND = """#!/bin/bash
 #SBATCH -o /home/%u/slurm_output/slurm.%j.out # file to save job's STDOUT (%j = JobId)
 #SBATCH -e /home/%u/slurm_output/slurm.%j.err # file to save job's STDERR (%j = JobId)
 #SBATCH --export=NONE   # Purge the job-submitting shell environment
-#SBATCH --gres=gpu:A100mig:1 # reserved gpu
+#SBATCH --gres=gpu:1 # reserved gpu
 #SBATCH --qos=urgent # priority
 #SBATCH -p equipment_typeG # Request GPU
 
 # display the config file
-singularity exec --nv --pwd /actions-runner --writable-tmpfs --contain docker://hpcharbor.berlin.ptb.de/abt81/mrpro_runner:latest\
+singularity exec --nv --pwd /actions-runner --writable-tmpfs --contain \
+        --env XDG_CACHE_HOME=/tmp/xdg-cache \
+        docker://hpcharbor.berlin.ptb.de/abt81/mrpro_runner:latest\
     /actions-runner/entrypoint.sh {RUNNER_TOKEN} {GITHUB_OWNER} {RUN_ID} {RUNNER_GROUP}
 sleep 15"""
 
@@ -188,6 +190,6 @@ if __name__ == '__main__':
         datefmt='%Y-%m-%d %H:%M:%S',
     )
 
-    logger.info('Cronjob started...')
+    logger.info('Cronjob started info...')
     main()
     logger.info('Cronjob ended...')

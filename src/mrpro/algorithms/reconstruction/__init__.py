@@ -6,6 +6,7 @@ from mrpro.algorithms.reconstruction.RegularizedIterativeSENSEReconstruction imp
     RegularizedIterativeSENSEReconstruction,
 )
 from mrpro.algorithms.reconstruction.IterativeSENSEReconstruction import IterativeSENSEReconstruction
+from mrpro.algorithms.reconstruction.PlugAndPlayPriorsReconstruction import PlugAndPlayPriorsReconstruction
 from mrpro.algorithms.reconstruction.TotalVariationRegularizedReconstruction import (
     TotalVariationRegularizedReconstruction,
 )
@@ -13,6 +14,7 @@ from mrpro.algorithms.reconstruction.TotalVariationRegularizedReconstruction imp
 __all__ = [
     'DirectReconstruction',
     'IterativeSENSEReconstruction',
+    'PlugAndPlayPriorsReconstruction',
     'Reconstruction',
     'RegularizedIterativeSENSEReconstruction',
     'TotalVariationRegularizedReconstruction',
