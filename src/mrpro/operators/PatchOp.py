@@ -21,7 +21,7 @@ class PatchOp(LinearOperator):
         stride: Sequence[int] | int | None = None,
         dilation: Sequence[int] | int = 1,
         domain_size: int | Sequence[int] | None = None,
-        flatten_patches: bool = True,
+        flatten_grid_dimension: bool = True,
     ) -> None:
         """Initialize the PatchOp.
 
@@ -39,7 +39,7 @@ class PatchOp(LinearOperator):
             Size of the domain in the dimnsions `dim`.
             If None, it is inferred from the input tensor on the first call.
             This is only used in the adjoint method.
-        flatten_patches
+        flatten_grid_dimension
             If True, flatten the leading grid dimensions to a single patch dimension.
             If False, keep shape ``(*grid_size, ...)`` for the forward output.
         """
@@ -64,7 +64,7 @@ class PatchOp(LinearOperator):
         self.stride = check(stride, 'stride') if stride is not None else self.patch_size
         self.dilation = check(dilation, 'dilation')
         self.domain_size = check(domain_size, 'domain_size') if domain_size is not None else None
-        self.flatten_patches = flatten_patches
+        self.flatten_grid_dimension = flatten_grid_dimension
 
     def __call__(self, x: torch.Tensor) -> tuple[torch.Tensor,]:
         """Extract N-dimensional patches from an input tensor using a sliding window.
@@ -105,7 +105,7 @@ class PatchOp(LinearOperator):
             stride=self.stride,
             dilation=self.dilation,
         )
-        if self.flatten_patches:
+        if self.flatten_grid_dimension:
             patches = patches.flatten(start_dim=0, end_dim=len(self.dim) - 1)
         return (patches,)
 
@@ -114,7 +114,7 @@ class PatchOp(LinearOperator):
         assert self.domain_size is not None  # mypy  # noqa: S101
         grid = tuple(s // p for s, p in zip(self.domain_size, self.patch_size, strict=True))
         n_dim = len(grid)
-        if self.flatten_patches:
+        if self.flatten_grid_dimension:
             patches = patches.unflatten(0, grid)
         permutation: list[int] = []
         reshape: list[int] = []
@@ -133,7 +133,7 @@ class PatchOp(LinearOperator):
         """Adjoint via scatter for overlapping patches."""
         assert self.domain_size is not None  # mypy  # noqa: S101
         k = len(self.dim)
-        if not self.flatten_patches:
+        if not self.flatten_grid_dimension:
             patches = patches.flatten(start_dim=0, end_dim=k - 1)
         output_shape_ = list(patches.shape[1:])
         for dim, size in zip(self.dim, self.domain_size, strict=True):
