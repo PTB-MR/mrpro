@@ -37,6 +37,7 @@
 # $v_{k+1} = \arg\min_v \beta s(v) + \frac{\lambda}{2}||x_{k+1}-v+u_k||_2^2  \quad \quad \quad (2b)$
 #
 # $u_{k+1} = u_k + (x_{k+1} - v_{k+1}).  \quad \quad \quad (2c)$
+#
 # The denoising step in (2b) therefore reads:
 # $v_{k+1} = H(x_{k+1} + u_k).$
 # In PnP methods, the idea is to identify the step in (2b) as a Gaussian denoising problem of the quantity $x+u$
