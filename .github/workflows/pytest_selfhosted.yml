@@ -47,10 +47,10 @@ jobs:
 
     steps:
       - name: Checkout repo
-        uses: actions/checkout@v4 # Don't change without a reason. Self hosted runner update might be broken.
+        uses: actions/checkout@v7 # Always test self hosted runner after changing this.
 
       - name: Install MRpro and Dependencies
-        run: pip install --upgrade --upgrade-strategy eager .[tests]
+        run: pip install .[tests]
 
       - name: Run PyTest and Generate Coverage Report
         # shell bash sets the -o pipefail
@@ -61,7 +61,7 @@ jobs:
 
       - name: Upload PyTest Coverage Report
         if: always()
-        uses: actions/upload-artifact@v4 # Don't change without a reason. Self hosted runner update might be broken.
+        uses: actions/upload-artifact@v7 # Always test self hosted runner after changing this.
         with:
           name: pytest-report-selfhosted
           path: |
@@ -76,10 +76,10 @@ jobs:
 
     steps:
       - name: Checkout repo
-        uses: actions/checkout@v4 # Don't change without a reason. Self hosted runner update might be broken.
+        uses: actions/checkout@v7 # Always test self hosted runner after changing this.
 
       - name: Install MRpro and Dependencies
-        run: pip install --upgrade --upgrade-strategy eager .[tests]
+        run: pip install .[tests]
 
       - name: Run PyTest and Generate Coverage Report
         # shell bash sets the -o pipefail
@@ -90,7 +90,7 @@ jobs:
 
       - name: Upload PyTest Coverage Report
         if: always()
-        uses: actions/upload-artifact@v4 # Don't change without a reason. Self hosted runner update might be broken.
+        uses: actions/upload-artifact@v7 # Always test self hosted runner after changing this.
         with:
           name: pytest-report-selfhosted
           path: |

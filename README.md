@@ -8,11 +8,11 @@
 
 </h1><br>
 
-[![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)](https://pypi.org/project/mrpro/)
+[![Python](https://img.shields.io/badge/python-3.10%20--%203.14-blue)](https://pypi.org/project/mrpro/)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![Coverage Bagde](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/ckolbPTB/48e334a10caf60e6708d7c712e56d241/raw/coverage.json)](https://github.com/PTB-MR/mrpro/actions?query=workflow%3A%22%22Report+PyTest%22%22)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.14509598.svg)](https://doi.org/10.5281/zenodo.14509598)
-[![arXiv](https://img.shields.io/badge/arXiv-2507.23129-b31b1b.svg)](https://arxiv.org/abs/2507.23129)
+[![Paper](https://img.shields.io/badge/Paper-NMR%20in%20Biomedicine-red)](https://doi.org/10.1002/nbm.70405)
 [![FAIR checklist badge](https://fairsoftwarechecklist.net/badge.svg)](https://fairsoftwarechecklist.net/v0.2?f=31&a=32113&i=21322&r=133)
 
 MR image reconstruction and processing package specifically developed for PyTorch.
@@ -83,6 +83,29 @@ kdata = KData.from_file(data_file.name, KTrajectoryPulseq(seq_path=seq_file.name
 
 Full example: <https://github.com/PTB-MR/mrpro/blob/main/examples/scripts/comparison_trajectory_calculators.py>
 
+### If you find MRpro useful, please consider citing our work
+
+F. F. Zimmermann\*, P. Schuenke\*, C. S. Aigner, B. A. Bernhardt, M. Guastini, J. Hammacher, H. Herthum, N. Jaitner, A. Kofler, L. Lunin, S. Martin, C. Redshaw Kranich, J. Schattenfroh, D. Schote, Y. Wu, and C. Kolbitsch, **"MRpro: open framework for model-based, learned, and quantitative MR imaging — application to low-field MRI"**, *NMR in Biomedicine*, 2026 (\*equal contribution). [![DOI](https://img.shields.io/badge/DOI-10.1002%2Fnbm.70405-blue)](https://doi.org/10.1002/nbm.70405) [![BibTeX](https://img.shields.io/badge/BibTeX-lightgrey)](https://raw.githubusercontent.com/PTB-MR/mrpro/main/mrpro.bib)
+
+### Publications using MRpro
+
+- S. Martin, J. Schattenfroh, P. Schuenke, F. F. Zimmermann, I. Sack, C. Kolbitsch, and A. Kofler, **"Physics-informed deep learning for shear wave speed estimation in MR elastography"**, *IEEE Transactions on Biomedical Engineering*, 2026. [![DOI](https://img.shields.io/badge/DOI-10.1109%2FTBME.2026.3666306-blue)](https://doi.org/10.1109/TBME.2026.3666306) [![Code](https://img.shields.io/badge/Code-GitHub-181717?logo=github)](https://github.com/Stef-Martin/E2E-MRE/tree/main)
+
+- M. Guastini, J. Schulz-Menger, T. Schaeffter, S. Hufnagel, A. Kofler, and C. Kolbitsch, **"Zero-shot unsupervised motion estimation for motion-corrected cardiac T1 mapping"**, *IEEE Transactions on Biomedical Engineering*, 2026. [![DOI](https://img.shields.io/badge/DOI-10.1109%2FTBME.2025.3624279-blue)](https://doi.org/10.1109/TBME.2025.3624279)
+
+- F. F. Zimmermann, **"Augment to augment: diverse augmentations enable competitive ultra-low-field MRI enhancement"**, *Enhancing Ultra-Low-Field MRI with Paired High-Field MRI Comparisons for Brain Imaging (ULF-EnC 2025)*, 2026. [![DOI](https://img.shields.io/badge/DOI-10.1007%2F978--3--032--23344--8__4-blue)](https://doi.org/10.1007/978-3-032-23344-8_4)
+
+- P. Schuenke, C. Redshaw Kranich, M. Lutz, J. Schattenfroh, M. Anders, P. Reisdorf, J. Schulz-Menger, I. Sack, J. Hamilton, N. Seiberlich, and C. Kolbitsch, **"Open-source cardiac magnetic resonance fingerprinting"**, *Magnetic Resonance Materials in Physics, Biology and Medicine*, 2025. [![DOI](https://img.shields.io/badge/DOI-10.1007%2Fs10334--025--01269--9-blue)](https://doi.org/10.1007/s10334-025-01269-9) [![Code](https://img.shields.io/badge/Code-GitHub-181717?logo=github)](https://github.com/PTB-MR/cMRF)
+
+- A. Kofler, L. Calatroni, C. Kolbitsch, and K. Papafitsoros, **"Learning spatially adaptive $\ell_{1}$-norms weights for convolutional synthesis regularization"**, *2025 33rd European Signal Processing Conference (EUSIPCO)*, 2025. [![DOI](https://img.shields.io/badge/DOI-10.23919%2FEUSIPCO63237.2025.11226665-blue)](https://doi.org/10.23919/EUSIPCO63237.2025.11226665) [![Code](https://img.shields.io/badge/Code-GitHub-181717?logo=github)](https://github.com/koflera/LearningL1NormsWeights4Synthesis)
+
+- T. T. Vu, A. Kofler, and K. Papafitsoros, **"Deep unrolling for learning optimal spatially varying regularisation parameters for total generalised variation"**, *International Conference on Scale Space and Variational Methods in Computer Vision (SSVM)*, 2025. [![DOI](https://img.shields.io/badge/DOI-10.1007%2F978--3--031--92366--1__22-blue)](https://doi.org/10.1007/978-3-031-92366-1_22) [![Code](https://img.shields.io/badge/Code-GitHub-181717?logo=github)](https://github.com/trung-vt/LearningRegularizationParametersForTGV) <!-- # noqa: typos -->
+
+- J. Hammacher, C. Kolbitsch, and P. Schuenke, **"Pure steady-state CEST"**, *Magnetic Resonance Imaging*, 2025. [![DOI](https://img.shields.io/badge/DOI-10.1016%2Fj.mri.2025.110506-blue)](https://doi.org/10.1016/j.mri.2025.110506)
+
+- J. I. Tamir, M. Blumenthal, J. Wang, T. Oved, E. Shimron, and M. Zaiss, **"MRI acquisition and reconstruction cookbook: recipes for reproducibility, served with real-world flavour"**, *MAGMA*, 2025. [![DOI](https://img.shields.io/badge/DOI-10.1007%2Fs10334--025--01236--4-blue)](https://doi.org/10.1007/s10334-025-01236-4) <!-- # noqa: typos -->
+
+
 ## Contributing
 
 We are looking forward to your contributions via "fork and pull requests". If you would like to fix a bug or add a new feature:
@@ -103,3 +126,6 @@ Please also look at our [contributor guide](https://ptb-mr.github.io/mrpro/contr
 
 > [!NOTE]  
 > There are a few things which cannot be modified as "fork and pull requests" such as modifications of the docker images. If you think something needs to be changed there, please open up an issue first.
+
+## Acknowledgments
+This work was supported by project 22HLT02 A4IM, which has received funding from the European Partnership on Metrology, co-financed from the European Union’s Horizon Europe Research and Innovation Programme and by the Participating States; and by the Deutsche Forschungsgemeinschaft (DFG, German Research Foundation) – Project number: 372486779 – SFB 1340, subproject C03.
