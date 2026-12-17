@@ -456,9 +456,6 @@ l1_losses = []
 
 relative_changes = []
 
-from time import time
-
-start_time = time()
 for outer_iteration in range(n_outer_iterations):
     (patches,) = patch_op(image)
     indices = rng.randperm(patches.shape[0]).to(device=patches.device)[:n_random_patches]
@@ -481,8 +478,6 @@ for outer_iteration in range(n_outer_iterations):
     image = new_image
     relative_changes.append(relative_change.item())
     print(f'Iteration {outer_iteration + 1:2d}, relative image change = {relative_change.item():.3e}')
-minutes, sec = divmod(int(time() - start_time), 60)
-print(f'Reconstruction took approximately: {minutes:02d} minutes, {sec:02d} seconds')
 # %% [markdown]
 # ## Reconstruction results
 #
