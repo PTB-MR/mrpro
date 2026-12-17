@@ -173,7 +173,7 @@ def show_dictionary(dictionary: torch.Tensor, title: str, n_show: int | None = N
 
 
 # %%
-patch_size = (10, 10)
+patch_size = (8, 8)
 dct_dictionary = mrpro.utils.filters.dct_filters(patch_size).to(device)
 show_dictionary(dct_dictionary, '2D DCT dictionary', n_show=6)
 
@@ -218,7 +218,7 @@ show_dct_linear_combination(random_dct_approximation_patch, coefficients)
 
 # Also, instead of representing the image patches using a pre-defined dictionary like the shown DCT dictionary, we will
 # learn the dictionary during the reconstruction.
-# Here, we use $K=2 \cdot d$ atoms of size $10\times 10$. Since $K>d$, the dictionary is overcomplete, and allows for
+# Here, we use $K=2 \cdot d$ atoms of size $8\times 8$. Since $K>d$, the dictionary is overcomplete, and allows for
 # sparser representations.
 #
 # Let $R_j$ be the operator that extracts the $j$-th patch. For a patch of size $d_y\times d_x$, let $d:=d_y\cdot d_x$
@@ -443,12 +443,12 @@ def data_consistency(denoised_image: torch.Tensor, regularization_weight: float)
 # improve the solution of the individual subproblems at additional cost.
 
 # %%
-n_outer_iterations = 6
-n_dictionary_learning_iterations = 24
-n_projected_gradient_descent_iterations = 256
-n_sparse_coding_iterations_rand_patches = 96
-n_sparse_coding_iterations_all_patches = 192
-n_random_patches = 16000
+n_outer_iterations = 4
+n_dictionary_learning_iterations = 8
+n_projected_gradient_descent_iterations = 128
+n_sparse_coding_iterations_rand_patches = 64
+n_sparse_coding_iterations_all_patches = 96
+n_random_patches = 4000
 
 image = adjoint_image.clone()
 patch_losses = []
@@ -478,7 +478,6 @@ for outer_iteration in range(n_outer_iterations):
     image = new_image
     relative_changes.append(relative_change.item())
     print(f'Iteration {outer_iteration + 1:2d}, relative image change = {relative_change.item():.3e}')
-
 # %% [markdown]
 # ## Reconstruction results
 #
