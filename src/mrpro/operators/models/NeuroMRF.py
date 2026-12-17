@@ -30,7 +30,7 @@ DELICS_FLIP_ANGLES = _delics_flipangles()
 class NeuroMRF(SignalModel[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor | None]):
     """A fingerprinting signal model with inversion preparation.
 
-    An extended phase graph (`~mr2.operators.models.EPG`) simulation of a single inversion preperared
+    An extended phase graph (`~mrpro.operators.models.EPG`) simulation of a single inversion preperared
     Fisp block with varying flip angles.
     Matches the signal model used in [DeliCS]_ (raw k-space data available at [zenodo]_).
 

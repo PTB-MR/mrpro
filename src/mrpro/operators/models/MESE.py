@@ -10,7 +10,7 @@ class MultiEchoSpinEcho(SignalModel[torch.Tensor, torch.Tensor, torch.Tensor, to
     """Multi-echo spin echo (MESE) signal model.
 
     This model simulates a multi-echo spin echo sequence using the extended
-    phase graph (`~mr2.operators.models.EPG`) formalism.
+    phase graph (`~mrpro.operators.models.EPG`) formalism.
 
     The sequence consists of an excitation pulse followed by a train of
     refocusing pulses, each producing a spin echo [Meiboom]_:
