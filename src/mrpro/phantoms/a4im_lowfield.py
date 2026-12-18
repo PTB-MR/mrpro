@@ -444,7 +444,9 @@ def download_ibt(
     *,
     progress: bool = False,
 ) -> Path:
-    """Download selected Philips 0.6 T IBT brain subjects from record 18847561."""
+    """Download selected Philips 0.6 T IBT brain subjects from record 18847561.
+    There are 10 subjects available. To download all subjects, use, for example, subjects=[1,2,3,4,5,6,7,8,9,10].
+    """
     filenames = _subject_files(subjects, 10, 'Subject {subject:02d}.zip')
     return download_zenodo_files(18847561, filenames, output_directory, progress=progress)
 
@@ -457,7 +459,8 @@ def download_i3m(
     documentation: bool = False,
     progress: bool = False,
 ) -> Path:
-    """Download selected i3M Physio 1 72 mT knee subjects from record 20700288."""
+    """Download selected i3M Physio 1 72 mT knee subjects from record 20700288. 
+    There are 7 subjects available. To download the entire dataset, use download_i3m(<path>, subjects=[1,2,3,4,5,6,7])"""
     filenames = _subject_files(subjects, 7, 'Subject {subject}.zip')
     if phantom:
         filenames.append('ACRphantomData.zip')
