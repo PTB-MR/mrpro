@@ -40,23 +40,19 @@ OSI2Acquisition = Literal['pdw', 't2w', 'ir_t1w', '3t_t1w']
 class OSI2Dataset(IsmrmrdDataset):
     """Raw 47 mT brain data acquired with LUMC's OSI² ONE scanner.
 
-    The in-house Halbach system uses a Kea2 spectrometer, Barthel RF amplifier,
-    AE Techron gradient amplifiers, and normally a single-channel dome-helix
-    transmit/receive head coil. All scans are 3D Cartesian turbo spin echo with
-    a 150 x 136 x 38 matrix, 225 x 205 x 190 mm field of view, 1.5 x 1.5 x 5 mm
-    resolution, and 20 kHz bandwidth. PDw, T2w, IR-T1w, and 3T-like T1w use
-    TE/TR 16/600, 20/2500, 20/1200, and 16/900 ms; ETL 8/15/8/10; and
-    center-out/linear/center-out/center-out echo ordering. The inversion times
-    are 90--91 ms for IR-T1w and 250 ms for 3T-like T1w.
+    The in-house Halbach system uses a Kea2 spectrometer, Barthel RF amplifier, AE Techron gradient amplifiers, and
+    normally a single-channel dome-helix transmit/receive head coil. All scans are 3D Cartesian turbo spin echo with a
+    150 x 136 x 38 matrix, 225 x 205 x 190 mm field of view, 1.5 x 1.5 x 5 mm resolution, and 20 kHz bandwidth. PDw,
+    T2w, IR-T1w, and 3T-like T1w use TE/TR 16/600, 20/2500, 20/1200, and 16/900 ms; ETL 8/15/8/10; and
+    center-out/linear/center-out/center-out echo ordering. The inversion times are 90--91 ms for IR-T1w and 250 ms for
+    3T-like T1w.
 
-    The 352 files comprise ``llr`` Poisson-disk scans (3 subjects; R=1, 1.7,
-    and 2, plus PF comparison files), ``partial_fourier`` (4 subjects),
-    ``loraks`` elliptical R=1/random R=2 scans (4 subjects), ``coil_comparison``
-    dome-helix/open-coil scans (9 subjects), and ``repeatability`` scans (5
-    subjects; Lab1--3, ICU1, and Van1). Every file is supplied with and without
-    noise-correlation correction. The published XML omits required trajectory
-    and patient-position fields; :class:`~mrpro.data.KData` repairs these in
-    memory and leaves the files unchanged. See Zenodo record 19661402.
+    The 352 files comprise ``llr`` Poisson-disk scans (3 subjects; R=1, 1.7, and 2, plus PF comparison files),
+    ``partial_fourier`` (4 subjects), ``loraks`` elliptical R=1/random R=2 scans (4 subjects), ``coil_comparison``
+    dome-helix/open-coil scans (9 subjects), and ``repeatability`` scans (5 subjects; Lab1--3, ICU1, and Van1). Every
+    file is supplied with and without noise-correlation correction. The published XML omits required trajectory and
+    patient-position fields; :class:`~mrpro.data.KData` repairs these in memory and leaves the files unchanged. See
+    Zenodo record 19661402.
     """
 
     def __init__(
@@ -109,18 +105,14 @@ class OSI2Dataset(IsmrmrdDataset):
 class IBTDataset(IsmrmrdDataset):
     """Raw 0.6 T brain data from a ramped-down Philips Ingenia Ambition X.
 
-    The 45 mT/m, 200 T/m/s gradient system and a nominal 14-channel head coil
-    were used for ten volunteers. The qualitative protocol comprises 2D
-    Cartesian FSE PDw/T1w/T2w scans (three slices, 232 x 176 matrix, about
-    1 x 1 x 5 mm, ETL 8) with TE/TR 5.125/3000, 5.125/600, and 70/3000 ms and
-    3/14/3 averages. Quantitative scans comprise 11 inversion-delay b-TFE T1
-    acquisitions (TR/TE 4.74/2.08 ms) and 8--10 GraSE/RARE T2 echoes
-    (TE 21--118 ms, TR 1000 ms, EPI factor 7) with three averages. Subject 1
-    lacks the last two T2 echoes. See Zenodo record 18847561.
+    The 45 mT/m, 200 T/m/s gradient system and a nominal 14-channel head coil were used for ten volunteers. The
+    qualitative protocol comprises 2D Cartesian FSE PDw/T1w/T2w scans (three slices, 232 x 176 matrix, about 1 x 1 x 5
+    mm, ETL 8) with TE/TR 5.125/3000, 5.125/600, and 70/3000 ms and 3/14/3 averages. Quantitative scans comprise 11
+    inversion-delay b-TFE T1 acquisitions (TR/TE 4.74/2.08 ms) and 8--10 GraSE/RARE T2 echoes (TE 21--118 ms, TR 1000
+    ms, EPI factor 7) with three averages. Subject 1 lacks the last two T2 echoes. See Zenodo record 18847561.
 
-    Files named ``*_averageN.h5`` are grouped by scan. Each item contains a
-    leading average dimension, and ``header.acq_info.idx.average`` records the
-    corresponding average numbers. Otherwise, the already-combined files are
+    Files named ``*_averageN.h5`` are grouped by scan. Each item contains a leading average dimension, and
+    ``header.acq_info.idx.average`` records the corresponding average numbers. Otherwise, the already-combined files are
     loaded. Philips metadata report either 14 or 15 active channels by scan.
     """
 
@@ -193,19 +185,16 @@ class IBTDataset(IsmrmrdDataset):
 class I3MDataset(IsmrmrdDataset):
     """Raw knee and ACR-phantom data from i3M's 72 mT Physio 1 scanner.
 
-    The 250 kg Halbach system uses 25/40/40 mT/m gradients, open MaRCoS/MaRGE
-    control, and a single-channel transmit/receive Litz-wire coil. Seven
-    volunteers were scanned with 3D RARE PDw/T1w/T2w (ETL 4/6/10,
-    center-out/center-out/out-center ordering) and 3D STIR/RARE T1/T2 mapping.
-    In-vivo scans have a 240 x 180 x 160 mm field of view, 160 x 120 x 32 matrix,
-    1.5 x 1.5 x 5 mm resolution, and 40 kHz bandwidth. The qualitative protocols
-    use 1/8/2 averages, already combined in each file; mapping samples TI
-    0--500 ms (7 files) or TE 10--100 ms (5 files), with one average each.
+    The 250 kg Halbach system uses 25/40/40 mT/m gradients, open MaRCoS/MaRGE control, and a single-channel
+    transmit/receive Litz-wire coil. Seven volunteers were scanned with 3D RARE PDw/T1w/T2w (ETL 4/6/10,
+    center-out/center-out/out-center ordering) and 3D STIR/RARE T1/T2 mapping. In-vivo scans have a 240 x 180 x 160 mm
+    field of view, 160 x 120 x 32 matrix, 1.5 x 1.5 x 5 mm resolution, and 40 kHz bandwidth. The qualitative protocols
+    use 1/8/2 averages, already combined in each file; mapping samples TI 0--500 ms (7 files) or TE 10--100 ms (5
+    files), with one average each.
 
-    Subjects 1 and 5 contain qualitative scans, 2--4 contain both protocols, and
-    6--7 contain mapping scans. The optional ACR phantom has five lab and three
-    office repeats with a 100 x 120 x 30 matrix and 150 x 180 x 150 mm field of
-    view. See Zenodo record 20700288.
+    Subjects 1 and 5 contain qualitative scans, 2--4 contain both protocols, and 6--7 contain mapping scans. The
+    optional ACR phantom has five lab and three office repeats with a 100 x 120 x 30 matrix and 150 x 180 x 150 mm field
+    of view. See Zenodo record 20700288.
     """
 
     def __init__(
@@ -244,23 +233,17 @@ class I3MDataset(IsmrmrdDataset):
 class FreeMaxDataset(IsmrmrdDataset):
     """Raw knee and phantom data from a Siemens MAGNETOM Free.Max at 0.55 T.
 
-    The 80 cm-bore DryCool superconducting system provides 22--26 mT/m gradients
-    and 45--55 T/m/s slew rate. Twenty volunteers were scanned bilaterally with a
-    flexible six-element Contour S coil. The raw subject files nevertheless
-    report 15 active receive channels (some phantom files report 6). The
-    sagittal protocol contains 2D
-    Cartesian TSE PDw/T1w/T2w scans (TE/TR 28/3070, 12/490, and 78/3040 ms;
-    ETL 9/4/12; 112 x 112 matrix; 10--14 slices) and 2D MOLLI (3-3-5) T1 and
-    T2-prepared bSSFP mapping (11 and 6 sets, 128 matrix, 1.6 x 1.6 x 8 mm, six
-    slices). The descriptor reports 0.8 x 0.8 x 5 mm for the TSE data, whereas
-    the raw reconstruction metadata imply about 1.52 x 1.52 x 5 mm. All
-    acquisitions have one average.
+    The 80 cm-bore DryCool superconducting system provides 22--26 mT/m gradients and 45--55 T/m/s slew rate. Twenty
+    volunteers were scanned bilaterally with a flexible six-element Contour S coil. The raw subject files nevertheless
+    report 15 active receive channels (some phantom files report 6). The sagittal protocol contains 2D Cartesian TSE
+    PDw/T1w/T2w scans (TE/TR 28/3070, 12/490, and 78/3040 ms; ETL 9/4/12; 112 x 112 matrix; 10--14 slices) and 2D MOLLI
+    (3-3-5) T1 and T2-prepared bSSFP mapping (11 and 6 sets, 128 matrix, 1.6 x 1.6 x 8 mm, six slices). The descriptor
+    reports 0.8 x 0.8 x 5 mm for the TSE data, whereas the raw reconstruction metadata imply about 1.52 x 1.52 x 5 mm.
+    All acquisitions have one average.
 
-    Each of the 20 subjects and 3 phantoms contains 16 files. The 6 qualitative
-    scans intended for vendor Deep Resolve processing are excluded, leaving 10
-    raw files per subject or phantom. The published
-    ``Subject9/raw/pd_tse_sag_Right.mrd`` file is truncated and cannot be loaded.
-    See Zenodo record 20516472.
+    Each of the 20 subjects and 3 phantoms contains 16 files. The 6 qualitative scans intended for vendor Deep Resolve
+    processing are excluded, leaving 10 raw files per subject or phantom. The published
+    ``Subject9/raw/pd_tse_sag_Right.mrd`` file is truncated and cannot be loaded. See Zenodo record 20516472.
     """
 
     def __init__(
@@ -319,8 +302,7 @@ def download_zenodo_files(
 ) -> Path:
     """Download, verify, and extract files from a Zenodo record.
 
-    ZIP archives are removed after extraction. A small manifest prevents completed
-    files from being downloaded again.
+    ZIP archives are removed after extraction. A small manifest prevents completed files from being downloaded again.
 
     Parameters
     ----------
@@ -416,8 +398,7 @@ def download_osi2(
 ) -> Path:
     """Download selected OSI² ONE 47 mT datasets from Zenodo record 19661402.
 
-    Available subsets are ``llr``, ``partial_fourier``, ``loraks``,
-    ``coil_comparison``, and ``repeatability``.
+    Available subsets are ``llr``, ``partial_fourier``, ``loraks``, ``coil_comparison``, and ``repeatability``.
     """
     subsets = (subsets,) if isinstance(subsets, str) else tuple(subsets)
     unknown = sorted(set(subsets) - _OSI2_FILES.keys())
@@ -445,6 +426,7 @@ def download_ibt(
     progress: bool = False,
 ) -> Path:
     """Download selected Philips 0.6 T IBT brain subjects from record 18847561.
+
     There are 10 subjects available. To download all subjects, use, for example, subjects=[1,2,3,4,5,6,7,8,9,10].
     """
     filenames = _subject_files(subjects, 10, 'Subject {subject:02d}.zip')
@@ -459,8 +441,10 @@ def download_i3m(
     documentation: bool = False,
     progress: bool = False,
 ) -> Path:
-    """Download selected i3M Physio 1 72 mT knee subjects from record 20700288. 
-    There are 7 subjects available. To download the entire dataset, use download_i3m(<path>, subjects=[1,2,3,4,5,6,7])"""
+    """Download selected i3M Physio 1 72 mT knee subjects from record 20700288.
+
+    There are 7 subjects available. To download the entire dataset, use download_i3m(<path>, subjects=[1,2,3,4,5,6,7])
+    """
     filenames = _subject_files(subjects, 7, 'Subject {subject}.zip')
     if phantom:
         filenames.append('ACRphantomData.zip')

@@ -72,11 +72,7 @@ def test_osi2_dataset_selectors(tmp_path) -> None:
 
 @pytest.mark.parametrize(
     ('acquisition', 'filename'),
-    [
-        ('pdw', 'T1_3_4_0_Lab2.h5'),
-        ('ir_t1w', 'T1w_IR_TSE_R1_Lab2.h5'),
-        ('3t_t1w', '3T_T1w_TSE_PF.h5'),
-    ],
+    [('pdw', 'T1_3_4_0_Lab2.h5'), ('ir_t1w', 'T1w_IR_TSE_R1_Lab2.h5'), ('3t_t1w', '3T_T1w_TSE_PF.h5')],
 )
 def test_osi2_acquisition_names(tmp_path, acquisition, filename) -> None:
     """OSI² selectors cover the alternate names used in the archives."""

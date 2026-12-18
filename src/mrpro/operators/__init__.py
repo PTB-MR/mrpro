@@ -17,6 +17,8 @@ from mrpro.operators.ConvSynthesisDictionaryOp import ConvSynthesisDictionaryOp
 from mrpro.operators.ConjugateGradientOp import ConjugateGradientOp
 from mrpro.operators.ConstraintsOp import ConstraintsOp
 from mrpro.operators.DensityCompensationOp import DensityCompensationOp
+from mrpro.operators.AnalysisDictionaryOp import AnalysisDictionaryOp
+from mrpro.operators.SynthesisDictionaryOp import SynthesisDictionaryOp
 from mrpro.operators.DictionaryMatchOp import DictionaryMatchOp
 from mrpro.operators.EinsumOp import EinsumOp
 from mrpro.operators.FastFourierOp import FastFourierOp
@@ -33,7 +35,9 @@ from mrpro.operators.Jacobian import Jacobian
 from mrpro.operators.LinearOperatorMatrix import LinearOperatorMatrix
 from mrpro.operators.MagnitudeOp import MagnitudeOp
 from mrpro.operators.MultiIdentityOp import MultiIdentityOp
-from mrpro.operators.NonUniformFastFourierOp import NonUniformFastFourierOp
+from mrpro.operators.NonUniformFastFourierOp import (
+    NonUniformFastFourierOp,
+)
 from mrpro.operators.OptimizerOp import OptimizerOp
 from mrpro.operators.PatchOp import PatchOp
 from mrpro.operators.PCACompressionOp import PCACompressionOp
@@ -45,56 +49,59 @@ from mrpro.operators.RearrangeOp import RearrangeOp
 from mrpro.operators.SensitivityOp import SensitivityOp
 from mrpro.operators.SignalModel import SignalModel
 from mrpro.operators.SliceProjectionOp import SliceProjectionOp
+from mrpro.operators.SymmetrizedGradientOp import SymmetrizedGradientOp
 from mrpro.operators.WaveletOp import WaveletOp
 from mrpro.operators.ZeroPadOp import ZeroPadOp
 from mrpro.operators.ZeroOp import ZeroOp
 from mrpro.operators.B0InformedFourierOp import B0InformedFourierOp
 
-
 __all__ = [
-    "AveragingOp",
-    "B0InformedFourierOp",
-    "CartesianMaskingOp",
-    "CartesianSamplingOp",
-    "ConjugateGradientOp",
-    "ConjugatePhaseFourierOp",
-    "ConstraintsOp",
-    "ConvAnalysisDictionaryOp",
-    "ConvSynthesisDictionaryOp",
-    "DensityCompensationOp",
-    "DictionaryMatchOp",
-    "EinsumOp",
-    "ElementaryFunctional",
-    "ElementaryProximableFunctional",
-    "FastFourierOp",
-    "FiniteDifferenceOp",
-    "FourierOp",
-    "FunctionalType",
-    "GridSamplingOp",
-    "IdentityOp",
-    "Jacobian",
-    "LinearOperator",
-    "LinearOperatorMatrix",
-    "MagnitudeOp",
-    "MultiFrequencyFourierOp",
-    "MultiIdentityOp",
-    "NonUniformFastFourierOp",
-    "Operator",
-    "OptimizerOp",
-    "PCACompressionOp",
-    "PatchOp",
-    "PhaseOp",
-    "ProximableFunctional",
-    "ProximableFunctionalSeparableSum",
-    "RearrangeOp",
-    "ScaledProximableFunctional",
-    "SensitivityOp",
-    "SignalModel",
-    "SliceProjectionOp",
-    "TimeSegmentedFourierOp",
-    "WaveletOp",
-    "ZeroOp",
-    "ZeroPadOp",
-    "functionals",
-    "models"
+    'AnalysisDictionaryOp',
+    'AveragingOp',
+    'B0InformedFourierOp',
+    'CartesianMaskingOp',
+    'CartesianSamplingOp',
+    'ConjugateGradientOp',
+    'ConjugatePhaseFourierOp',
+    'ConstraintsOp',
+    'ConvAnalysisDictionaryOp',
+    'ConvSynthesisDictionaryOp',
+    'DensityCompensationOp',
+    'DictionaryMatchOp',
+    'EinsumOp',
+    'ElementaryFunctional',
+    'ElementaryProximableFunctional',
+    'FastFourierOp',
+    'FiniteDifferenceOp',
+    'FourierOp',
+    'FunctionalType',
+    'GridSamplingOp',
+    'IdentityOp',
+    'Jacobian',
+    'LinearOperator',
+    'LinearOperatorMatrix',
+    'MagnitudeOp',
+    'MultiFrequencyFourierOp',
+    'MultiIdentityOp',
+    'NonUniformFastFourierOp',
+    'Operator',
+    'OptimizerOp',
+    'PCACompressionOp',
+    'PatchOp',
+    'PhaseOp',
+    'ProximableFunctional',
+    'ProximableFunctionalSeparableSum',
+    'RearrangeOp',
+    'ScaledProximableFunctional',
+    'SensitivityOp',
+    'SignalModel',
+    'SliceProjectionOp',
+    'SymmetrizedGradientOp',
+    'SynthesisDictionaryOp',
+    'TimeSegmentedFourierOp',
+    'WaveletOp',
+    'ZeroOp',
+    'ZeroPadOp',
+    'functionals',
+    'models',
 ]

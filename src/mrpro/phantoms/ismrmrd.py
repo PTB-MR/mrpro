@@ -24,9 +24,8 @@ def natural_sort_key(path: Path) -> tuple[str | int, ...]:
 class IsmrmrdDataset(torch.utils.data.Dataset):
     """Dataset of standard ISMRMRD files.
 
-    Directories are searched recursively for ``.h5``, ``.hdf5``, and ``.mrd``
-    files. Files are naturally sorted, and each item is loaded as
-    :class:`~mrpro.data.KData`.
+    Directories are searched recursively for ``.h5``, ``.hdf5``, and ``.mrd`` files. Files are naturally sorted, and
+    each item is loaded as :class:`~mrpro.data.KData`.
     """
 
     def __init__(
