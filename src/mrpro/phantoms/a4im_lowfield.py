@@ -264,7 +264,15 @@ class FreeMaxDataset(IsmrmrdDataset):
             Knee or phantom side; both if ``None``.
         """
         super().__init__(path)
-        self.files = tuple(file for file in self.files if '_deepresolve' not in file.stem.casefold())
+        self.files = tuple(
+            file
+            for file in self.files
+            if '_deepresolve' not in file.stem.casefold()
+            and not (
+                file.name.casefold() == 'pd_tse_sag_right.mrd'
+                and any(part.casefold() == 'subject9' for part in file.parts[:-1])
+            )
+        )
         if acquisition is not None:
             prefixes = {
                 'pdw': 'pd_tse_',
@@ -465,7 +473,11 @@ def download_free_max(
     phantoms: bool = False,
     progress: bool = False,
 ) -> Path:
-    """Download selected Free.Max 0.55 T subjects from Zenodo record 20516472."""
+    """Download selected Free.Max 0.55 T subjects from Zenodo record 20516472.
+
+    There are 20 subjects available but one subject (9) is incomplete. To download the entire dataset,
+    use download_free_max(<path>, subjects=[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20])
+    """
     filenames = _subject_files(subjects, 20, 'Subject{subject}.zip')
     if phantoms:
         filenames.append('PHANTOMS.zip')
