@@ -8,9 +8,8 @@ import torch
 def _trajectory_groups(coordinates: Sequence[torch.Tensor]) -> list[tuple[int, ...]]:
     """Group coordinate directions connected through non-singleton sample axes.
 
-    Coordinates must have three trailing sample axes, with constant axes reduced
-    to singletons. Each returned tuple contains indices of directions that must
-    be processed together. Directions constant over all samples are omitted.
+    Coordinates must have three trailing sample axes, with constant axes reduced to singletons. Each returned tuple
+    contains indices of directions that must be processed together. Directions constant over all samples are omitted.
     Independent groups can be compensated separately and their weights multiplied.
     """
     groups: list[set[int]] = []

@@ -18,34 +18,30 @@ def dcf_pipe(
 ) -> torch.Tensor:
     r"""Calculate positive real Pipe density compensation.
 
-    Iterate :math:`w \leftarrow w / |G^H G w|`, starting from ones, where
-    :math:`G` spreads samples onto a periodic Cartesian grid. Only spreading
-    and interpolation are used, without FFTs or deconvolution.
+    Iterate :math:`w \leftarrow w / |G^H G w|`, starting from ones, where :math:`G` spreads samples onto a periodic
+    Cartesian grid. Only spreading and interpolation are used, without FFTs or deconvolution [PIPE1999]_.
 
     Parameters
     ----------
     traj
-        Coordinates in encoded-grid units, shaped `(..., directions, k2, k1, k0)`.
-        Leading dimensions describe independent trajectories. One to three
-        coordinate directions are supported. Unbatched inputs can omit leading
+        Coordinates in encoded-grid units, shaped `(..., directions, k2, k1, k0)`. Leading dimensions describe
+        independent trajectories. One to three coordinate directions are supported. Unbatched inputs can omit leading
         singleton sample axes, for example `(directions, k1, k0)`.
     encoding_matrix
-        Encoded matrix sizes in the same order as the coordinate directions.
-        Coordinates have period equal to these sizes. Every supplied direction
-        contributes to the normalization, including constant directions.
+        Encoded matrix sizes in the same order as the coordinate directions. Coordinates have period equal to these
+        sizes. Every supplied direction contributes to the normalization, including constant directions.
     n_iterations
         Number of reciprocal iterations, at least one.
     oversampling
-        Grid size relative to the encoding matrix, at least one. Each grid axis
-        has `max(32, ceil(oversampling * size))` points. The minimum accommodates
-        the kernel support. FINUFFT does not oversample a spread-only grid.
+        Grid size relative to the encoding matrix, at least one. Each grid axis has
+        `max(32, ceil(oversampling * size))` points. The minimum accommodates the kernel support. FINUFFT does not
+        oversample a spread-only grid.
 
     Returns
     -------
-        Real weights shaped `(..., k2, k1, k0)`, on the input device and with its
-        dtype. Omitted singleton sample axes stay omitted. Each trajectory's
-        weights sum to the product of `encoding_matrix`. This normalization does
-        not estimate the volume of a partially sampled region.
+        Real weights shaped `(..., k2, k1, k0)`, on the input device and with its dtype. Omitted singleton sample axes
+        stay omitted. Each trajectory's weights sum to the product of `encoding_matrix`. This normalization does not
+        estimate the volume of a partially sampled region.
 
     Notes
     -----
@@ -53,8 +49,9 @@ def dcf_pipe(
 
     References
     ----------
-    .. [1] Pipe and Menon, Sampling density compensation in MRI: Rationale and an
-       iterative numerical solution. Magn. Reson. Med. 41 (1999), 179-186.
+    .. [PIPE1999] Pipe JG, Menon P (1999) Sampling density compensation in MRI: Rationale and an iterative numerical
+          solution. MRM, 41(1).
+          https://doi.org/10.1002/(SICI)1522-2594(199901)41:1<179::AID-MRM25>3.0.CO;2-V
     """
     sizes = tuple(encoding_matrix)
     direction_dim = -4 if traj.ndim >= 4 else 0
