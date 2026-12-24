@@ -39,7 +39,8 @@ def test_l2_l1_identification1() -> None:
     torch.testing.assert_close(pdhg_solution, expected, rtol=5e-4, atol=5e-4)
 
 
-def test_l2_l1_identification2() -> None:
+@pytest.mark.parametrize('regularization_parameter', [0.5, 0.0])
+def test_l2_l1_identification2(regularization_parameter: float) -> None:
     """Set up the problem min_x 1/2*||x - y||_2^2 + lambda * ||x||_1,
     which has a closed form solution given by the soft-thresholding operator.
 
@@ -52,8 +53,6 @@ def test_l2_l1_identification2() -> None:
 
     data_shape = (32, 64, 64)
     data = rng.float32_tensor(size=data_shape)
-
-    regularization_parameter = 0.5
 
     l2 = 0.5 * L2NormSquared(target=data, divide_by_n=False)
     l1 = regularization_parameter * L1Norm(divide_by_n=False)
