@@ -4,6 +4,7 @@ import pytest
 import torch
 from mrpro.operators import ElementaryFunctional, ElementaryProximableFunctional, ProximableFunctional
 from mrpro.operators.Functional import ScaledProximableFunctional
+from mrpro.operators.functionals import L1Norm
 from mrpro.utils import RandomGenerator
 
 from tests.operators.functionals.conftest import (
@@ -73,6 +74,24 @@ def test_functional_zero_scaling_prox(case: FunctionalTestCase):
     f = 0.0 * case.functional
     (prox,) = f.prox(x)
     torch.testing.assert_close(prox, x.to(case.result_dtype))
+
+
+@functional_test_cases
+def test_functional_zero_scaling_prox_convex_conj(case: FunctionalTestCase):
+    """Test if zero scaled prox_convex_conj is zero."""
+    x = case.rand_x()
+    f = 0.0 * case.functional
+    (prox_convex_conj,) = f.prox_convex_conj(x)
+    torch.testing.assert_close(prox_convex_conj, torch.zeros_like(case.functional.prox_convex_conj(x)[0]))
+
+
+def test_functional_partial_zero_scaling_prox_convex_conj():
+    """Test prox_convex_conj if only some elements of the scale are zero."""
+    x = RandomGenerator(1).complex64_tensor((2, 10))
+    functional = L1Norm(dim=1, keepdim=True)
+    (prox_convex_conj,) = (torch.tensor([[0.0], [0.5]]) * functional).prox_convex_conj(x)
+    assert (prox_convex_conj[0] == 0).all()
+    torch.testing.assert_close(prox_convex_conj[1], (0.5 * functional).prox_convex_conj(x[1:])[0][0])
 
 
 @functional_test_cases
