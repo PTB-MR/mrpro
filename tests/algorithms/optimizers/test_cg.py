@@ -6,7 +6,7 @@ import scipy.sparse
 import torch
 from mrpro.algorithms.optimizers import cg
 from mrpro.algorithms.optimizers.cg import CGStatus
-from mrpro.operators import EinsumOp, LinearOperatorMatrix
+from mrpro.operators import EinsumOp, IdentityOp, LinearOperatorMatrix
 from mrpro.utils import RandomGenerator
 
 
@@ -121,6 +121,36 @@ def test_cg_stopping_after_one_iteration(system) -> None:
         operator, right_hand_side, initial_value=solution, max_iterations=10, tolerance=1e-4, callback=callback
     )
     assert (cg_solution == solution).all()
+
+
+def test_cg_zero_tolerance_zero_residual() -> None:
+    """Test that cg returns the exact solution if the residual becomes zero."""
+    right_hand_side = RandomGenerator(seed=0).complex64_tensor((4, 4))
+    (cg_solution,) = cg(IdentityOp(), right_hand_side, max_iterations=10, tolerance=0)
+    torch.testing.assert_close(cg_solution, right_hand_side)
+
+
+def test_cg_zero_tolerance_zero_right_hand_side() -> None:
+    """Test that cg returns zero for a zero right-hand side."""
+    right_hand_side = torch.zeros(4, 4)
+    (cg_solution,) = cg(IdentityOp(), right_hand_side, max_iterations=10, tolerance=0)
+    assert (cg_solution == 0).all()
+
+
+@pytest.mark.parametrize('scale', [1e-3, 1.0, 1e3])
+@pytest.mark.parametrize('use_preconditioner', [True, False], ids=['with preconditioner', 'without preconditioner'])
+def test_cg_zero_tolerance_many_iterations(scale: float, use_preconditioner: bool) -> None:
+    """Test that cg stays at the solution if it is run for more iterations than required."""
+    rng = RandomGenerator(seed=0)
+    diagonal = scale * rng.float32_tensor((8,), low=1.0, high=2.0)
+    operator = EinsumOp(torch.diag(diagonal))
+    preconditioner_inverse = EinsumOp(torch.diag(1 / diagonal)) if use_preconditioner else None
+    solution = rng.float32_tensor((8,), low=-1.0, high=1.0)
+    (right_hand_side,) = operator(solution)
+    (cg_solution,) = cg(
+        operator, right_hand_side, preconditioner_inverse=preconditioner_inverse, max_iterations=100, tolerance=0
+    )
+    torch.testing.assert_close(cg_solution, solution)
 
 
 @pytest.mark.parametrize('max_iterations', [1, 2, 3, 5])

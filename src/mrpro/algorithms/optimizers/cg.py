@@ -114,7 +114,8 @@ def cg(
     max_iterations
         Maximum number of iterations.
     tolerance
-        Tolerance for the L2 norm of the residual :math:`\|r_k\|_2`.
+        Tolerance for the L2 norm of the residual :math:`\|r_k\|_2`. If set to zero, `max_iterations` iterations are
+        run, unless the residual becomes numerically zero before.
     callback
         Function called at each iteration. See `CGStatus`.
 
@@ -152,7 +153,7 @@ def cg(
     for iteration in range(max_iterations):
         residual_dot_residual = vdot(residual, residual).real
 
-        if residual_dot_residual < tolerance**2:  # are we done?
+        if residual_dot_residual <= tolerance**2:  # are we done? (also if the residual is zero and tolerance=0)
             break
 
         if preconditioner_inverse is not None:
@@ -166,7 +167,10 @@ def cg(
             beta = direction_dot_residual / direction_dot_residual_old
             conjugate = tuple(d + beta * con for d, con in zip(direction, conjugate, strict=True))
         operator_conjugate = operator(*conjugate)
-        alpha = direction_dot_residual / vdot(conjugate, operator_conjugate).real
+        curvature = vdot(conjugate, operator_conjugate).real
+        if curvature == 0:  # search direction is numerically zero or in the null space, no further progress possible
+            break
+        alpha = direction_dot_residual / curvature
         solution = tuple(sol + alpha * con for sol, con in zip(solution, conjugate, strict=True))
         residual = tuple(res - alpha * op_con for res, op_con in zip(residual, operator_conjugate, strict=True))
         direction_dot_residual_old = direction_dot_residual

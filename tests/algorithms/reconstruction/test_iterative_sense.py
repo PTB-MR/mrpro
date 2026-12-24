@@ -47,6 +47,15 @@ def test_iterative_sense_with_explicit_dcf(cartesian_kdata: KData) -> None:
     assert isinstance(reconstruction.dcf_op, DensityCompensationOp)
 
 
+def test_iterative_sense_converged(cartesian_kdata: KData) -> None:
+    """Test that more iterations than required do not change the image."""
+    reconstruction = IterativeSENSEReconstruction(kdata=cartesian_kdata, n_iterations=2)
+    expected = reconstruction(cartesian_kdata)
+    reconstruction.n_iterations = 20
+    idata = reconstruction(cartesian_kdata)
+    torch.testing.assert_close(idata.data, expected.data)
+
+
 @pytest.mark.cuda
 def test_iterative_sense_cuda_from_kdata(cartesian_kdata: KData) -> None:
     """Test CUDA device transfers for reconstruction created from kdata."""
