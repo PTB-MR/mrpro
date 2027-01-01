@@ -1,12 +1,16 @@
 """Tests for algorithms to calculate the DCF with voronoi."""
 
 import math
+from itertools import product
 
+import numpy as np
 import pytest
 import torch
 from einops import repeat
-from mrpro.algorithms.dcf import dcf_1d, dcf_2d3d_voronoi
+from mrpro.algorithms.dcf import dcf_1d, dcf_2d3d_voronoi, dcf_voronoi
+from mrpro.algorithms.dcf.dcf_voronoi import _region_volumes
 from mrpro.data import KTrajectory
+from scipy.spatial import ConvexHull, Voronoi
 
 
 def example_traj_rad_2d(n_kr, n_ka, phi0=0.0, broadcast=True):
@@ -169,3 +173,108 @@ def test_dcf_3d_cart_nonuniform_traj_voronoi(n_k2, n_k1, n_k0, k2_steps, k1_step
     # Do not test outer points because they have to be approximated and cannot be calculated
     # accurately using voronoi
     torch.testing.assert_close(dcf_full[1:-1, 1:-1, 1:-1], dcf_broadcast[1:-1, 1:-1, 1:-1])
+
+
+def cell_volumes(vdiagram: Voronoi, n_samples: int) -> np.ndarray:
+    """Volumes of the cells of the first samples."""
+    return _region_volumes(vdiagram, n_samples)[vdiagram.point_region[:n_samples]]
+
+
+def bounded_voronoi(points: np.ndarray) -> Voronoi:
+    """Voronoi diagram of points with distant corner points appended, such that the cells of all points are bounded."""
+    corners = np.array(list(product([-1, 1], repeat=points.shape[1]))) * np.abs(points).max() * 10
+    return Voronoi(np.concatenate((points, corners)))
+
+
+def example_points(kind: str, dim: int) -> np.ndarray:
+    """Create unique sample positions `(points, dim)`."""
+    if kind == 'random':
+        return np.random.default_rng(0).uniform(-0.5, 0.5, (300, dim))
+    if kind == 'cartesian':  # degenerate: more than dim + 1 samples share a voronoi vertex
+        return np.stack(np.meshgrid(*[np.arange(-3.0, 4.0)] * dim, indexing='ij'), -1).reshape(-1, dim)
+    # radial with strongly varying cell sizes
+    if dim == 2:
+        angle = np.arange(20) * np.pi / 20
+        spokes = np.stack([np.sin(angle), np.cos(angle)], -1)
+    else:
+        z = 1 - (2 * np.arange(30) + 1) / 30
+        angle = np.arange(30) * np.pi * (3 - 5**0.5)
+        spokes = np.stack([z, np.sqrt(1 - z**2) * np.sin(angle), np.sqrt(1 - z**2) * np.cos(angle)], -1)
+    points = spokes[:, None] * np.linspace(-0.5, 0.5, 20, endpoint=False)[:, None]
+    return np.unique(points.reshape(-1, dim).round(15), axis=0)
+
+
+@pytest.mark.parametrize('dim', [2, 3])
+@pytest.mark.parametrize('kind', ['random', 'cartesian', 'radial'])
+def test_cell_volumes_convex_hull(kind: str, dim: int) -> None:
+    """Compare the volumes of all cells to the volumes of their convex hulls."""
+    points = example_points(kind, dim)
+    vdiagram = bounded_voronoi(points)
+    regions = [vdiagram.regions[r] for r in vdiagram.point_region[: len(points)]]
+    expected = np.array([ConvexHull(vdiagram.vertices[region]).volume for region in regions])
+    volumes = cell_volumes(vdiagram, len(points))
+    assert volumes.shape == (len(points),)
+    np.testing.assert_allclose(volumes, expected, rtol=1e-6)
+
+
+@pytest.mark.parametrize('spacing', [(0.5, 2.0), (0.5, 2.0, 3.0)])
+def test_cell_volumes_anisotropic_grid(spacing: tuple[float, ...]) -> None:
+    """The volume of inner cells of a regular grid is the product of the grid spacings."""
+    points = example_points('cartesian', len(spacing))
+    inner = (np.abs(points) < 3).all(axis=-1)
+    volumes = cell_volumes(bounded_voronoi(points * spacing), len(points))
+    np.testing.assert_allclose(volumes[inner], np.prod(spacing))
+
+
+def test_cell_volumes_chunks(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The volumes do not depend on the number of ridges processed at once."""
+    points = example_points('random', 3)
+    vdiagram = bounded_voronoi(points)
+    expected = cell_volumes(vdiagram, len(points))
+    monkeypatch.setattr(dcf_voronoi, 'RIDGE_CHUNK_SIZE', 7)
+    np.testing.assert_allclose(cell_volumes(vdiagram, len(points)), expected, rtol=1e-12)
+
+
+@pytest.mark.parametrize('dim', [2, 3])
+def test_dcf_voronoi_nearly_identical_samples(dim: int) -> None:
+    """Samples merged by Qhull share the weight of a single sample and none of them is dropped."""
+    rng = np.random.default_rng(0)
+    points = rng.uniform(-0.5, 0.5, (dim, 1, 1, 500))
+    nearly_identical = points + 1e-14 * rng.choice([-1, 1], points.shape)
+    single = dcf_2d3d_voronoi(torch.tensor(points))
+    dcf = dcf_2d3d_voronoi(torch.tensor(np.concatenate((points, nearly_identical), axis=2)))
+    assert (dcf > 0).all()
+    torch.testing.assert_close(dcf.sum(-2, keepdim=True), single, rtol=1e-2, atol=0)
+
+
+def test_dcf_voronoi_full_circle_radial() -> None:
+    """Opposing spokes of a full circle radial trajectory overlap up to rounding errors."""
+    angle = torch.arange(20, dtype=torch.float64)[:, None] * 2 * torch.pi / 20
+    radius = torch.linspace(-0.5, 0.5, 33, dtype=torch.float64)
+    traj = torch.stack((angle.sin() * radius, angle.cos() * radius))[:, None]
+    dcf = dcf_2d3d_voronoi(traj)
+    half_circle = dcf_2d3d_voronoi(traj[:, :, :10])
+    assert (dcf > 0).all()
+    torch.testing.assert_close(dcf[:, :10] + dcf[:, 10:].flip(-1), half_circle, rtol=1e-3, atol=0)
+
+
+def test_dcf_voronoi_nearly_identical_edge_sample() -> None:
+    """A sample repeated up to rounding errors is considered once in the outlier detection."""
+    grid = torch.cartesian_prod(*[torch.arange(-7, 8, dtype=torch.float64)] * 2)
+    repeated = torch.cat((grid, grid[:1]))
+    nearly_repeated = torch.cat((grid, grid[:1] + 1e-14))
+    expected = dcf_2d3d_voronoi(repeated.T[:, None, None])
+    torch.testing.assert_close(expected.sum(), torch.tensor(15.0**2))
+    torch.testing.assert_close(dcf_2d3d_voronoi(nearly_repeated.T[:, None, None]), expected)
+
+
+@pytest.mark.parametrize('dim', [2, 3])
+def test_dcf_voronoi_mixed_repeats(dim: int) -> None:
+    """Repeats of some of the samples have the same effect if they are exact or differ by rounding errors."""
+    rng = np.random.default_rng(0)
+    points = rng.uniform(-0.5, 0.5, (dim, 1, 1, 500))
+    repeats = points[..., rng.integers(0, 100, 300)]
+    noise = 1e-14 * rng.choice([-1, 1], repeats.shape)
+    exact = dcf_2d3d_voronoi(torch.tensor(np.concatenate((points, repeats), axis=-1)))
+    nearly = dcf_2d3d_voronoi(torch.tensor(np.concatenate((points, repeats + noise), axis=-1)))
+    torch.testing.assert_close(nearly, exact, rtol=1e-5, atol=0)

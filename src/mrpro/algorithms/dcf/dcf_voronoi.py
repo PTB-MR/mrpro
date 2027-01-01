@@ -1,18 +1,79 @@
 """1D, 2D and 3D density compensation function calculation with voronoi method."""
 
-from concurrent.futures import ProcessPoolExecutor
-from itertools import product
+from itertools import chain, compress, product
 
 import numpy as np
 import torch
-from numpy.typing import ArrayLike
-from scipy.spatial import ConvexHull, Voronoi
+from scipy.spatial import Voronoi
 
 UNIQUE_ROUNDING_DECIMALS = 15
+RIDGE_CHUNK_SIZE = 2**15
 
 
-def _volume(v: ArrayLike):
-    return ConvexHull(v).volume
+def _region_volumes(vdiagram: Voronoi, n_samples: int) -> np.ndarray:
+    """Calculate the area (2D) or volume (3D) of the Voronoi regions of the first `n_samples` samples.
+
+    A cell is the union of pyramids with the sample as apex and the ridges of the cell as bases. Each ridge lies on the
+    perpendicular bisector of the two samples it separates. It thus contributes `ridge area * distance / (2 * dim)` to
+    both cells, and no convex hulls are required.
+
+    Parameters
+    ----------
+    vdiagram
+        2D or 3D Voronoi diagram
+    n_samples
+        number of samples to consider. The regions of these samples have to be bounded.
+
+    Returns
+    -------
+        area or volume of each region in `vdiagram.regions`. Only valid for regions of the considered samples.
+    """
+    dim = vdiagram.points.shape[1]
+    # Qhull merges almost identical samples into one region, but only one of them is part of ridge_points.
+    # Thus, the volumes are accumulated for each region and not for each sample.
+    volumes = np.zeros(len(vdiagram.regions))
+    for i in range(0, len(vdiagram.ridge_points), RIDGE_CHUNK_SIZE):  # reduces peak memory
+        ridge_points = vdiagram.ridge_points[i : i + RIDGE_CHUNK_SIZE]
+        ridge_vertices = vdiagram.ridge_vertices[i : i + RIDGE_CHUNK_SIZE]
+        keep = (ridge_points < n_samples).any(axis=1)  # ridges between two ignored samples can be unbounded
+        if not keep.all():
+            ridge_points = ridge_points[keep]
+            ridge_vertices = list(compress(ridge_vertices, keep))
+        if not ridge_vertices:
+            continue
+        vertices = vdiagram.vertices[np.fromiter(chain.from_iterable(ridge_vertices), dtype=np.int64)]
+
+        if dim == 2:  # each ridge is a line
+            ridge_area = np.linalg.norm(vertices[1::2] - vertices[::2], axis=-1)
+        else:
+            # Ridges have different numbers of (ordered) vertices
+            n_vertices = np.fromiter(map(len, ridge_vertices), dtype=np.int64, count=len(ridge_vertices))
+            start = np.cumsum(n_vertices) - n_vertices
+            # Triangle fan around the first vertex of each ridge. The first edge of each ridge is zero, thus the cross
+            # products between the last edge of a ridge and the first edge of the next ridge vanish.
+            edges = vertices - np.repeat(vertices[start], n_vertices, axis=0)
+            cross = np.zeros_like(edges)
+            cross[:-1] = np.cross(edges[:-1], edges[1:])
+            ridge_area = np.linalg.norm(np.add.reduceat(cross, start, axis=0), axis=-1) / 2
+
+        distance = np.linalg.norm(np.diff(vdiagram.points[ridge_points], axis=1)[:, 0], axis=-1)
+        contribution = np.repeat(ridge_area * distance / (2 * dim), 2)
+        regions = vdiagram.point_region[ridge_points.ravel()]
+        volumes += np.bincount(regions, weights=contribution, minlength=len(volumes))
+
+    return volumes
+
+
+def _replace_outliers(volumes: np.ndarray) -> np.ndarray:
+    """Replace the volumes of cells at the edge of k-space by a reasonable value.
+
+    Outliers are defined as values larger than 1.5 * inter quartile range of the values.
+    Outliers are set to the average of the 1% largest values of the remaining values.
+    """
+    q1, q3 = np.percentile(volumes, [25, 75])
+    is_outlier = volumes > q3 + 1.5 * (q3 - q1)
+    remaining = np.sort(volumes[~is_outlier])
+    return np.where(is_outlier, np.average(remaining[int(0.99 * len(remaining)) :]), volumes)
 
 
 def dcf_1d(traj: torch.Tensor) -> torch.Tensor:
@@ -69,7 +130,7 @@ def dcf_2d3d_voronoi(traj: torch.Tensor) -> torch.Tensor:
     Points at the edge of k-space are detected as outliers and are assigned the area of the 1% largest DCF values.
 
     The Voronoi tessellation assigns each point in k-space a region based on the proximity to its nearest neighbors. The
-    DCF is then computed based on the inverse of the area of these regions.
+    DCF is then given by the area or volume of these regions.
 
     This function operates on a single `other` sample.
     See also `~mrpro.data.DcfData` and `~mrpro.utils.smap`.
@@ -99,42 +160,20 @@ def dcf_2d3d_voronoi(traj: torch.Tensor) -> torch.Tensor:
     # edge points of the trajectory can still be accurately detected in the outlier detection further down.
     furthest_corner = np.max(np.abs(traj_unique))
     corner_points = np.array(list(product([-1, 1], repeat=dim))) * furthest_corner * 10
-    traj_extendend = np.concatenate((traj_unique, corner_points.transpose()), axis=1)
+    traj_extended = np.concatenate((traj_unique, corner_points.transpose()), axis=1)
 
     # Carry out voronoi tessellation
-    vdiagram = Voronoi(traj_extendend.transpose())
-    regions = [vdiagram.regions[r] for r in vdiagram.point_region[: -len(corner_points)]]  # Ignore corner points
-    vertices = [vdiagram.vertices[region] for region in regions]
+    vdiagram = Voronoi(traj_extended.transpose())
+    volumes = _region_volumes(vdiagram, traj_unique.shape[1])
 
-    if dim == 2:
-        # Shoelace equation for 2d
-        def cross2d(x: np.ndarray, y: np.ndarray) -> np.ndarray:
-            return x[..., 0] * y[..., 1] - x[..., 1] * y[..., 0]
-
-        dcf = np.array([np.abs(cross2d(v[:-1], v[1:]).sum(0) + cross2d(v[-1], v[0])) / 2 for v in vertices])
-
-    else:
-        # Calculate volume/area of voronoi cells using processes, as this is a very time-consuming operation
-        # and ConvexHull is singlethreaded and does not seem to drop the GIL
-        # TODO: this could maybe be made faster as the polyhedrons are known to be convex
-        future = ProcessPoolExecutor(max_workers=torch.get_num_threads()).map(_volume, vertices, chunksize=100)
-        dcf = np.array(list(future))
-
-    # Get outliers (i.e. voronoi cell which are unbound) and set them to a reasonable value
-    # Outliers are defined as values larger than 1.5 * inter quartile range of the values
-    # Outliers are set to the average of the 1% largest values.
-    dcf_sorted = np.sort(dcf)
-    q1, q3 = np.percentile(dcf_sorted, [25, 75])
-    iqr = q3 - q1
-    upper_bound = q3 + 1.5 * iqr
-    idx_outliers = np.nonzero(dcf > upper_bound)
-    n_outliers = len(idx_outliers[0])
-    high_values_start = int(0.99 * (len(dcf_sorted) - n_outliers))
-    high_values_end = len(dcf_sorted) - n_outliers  # this works also for n_outliers==0
-    fill_value = np.average(dcf_sorted[high_values_start:high_values_end])
-    dcf[idx_outliers] = fill_value
+    # Almost identical samples can share a region. Treat these the same as repeated samples: each region is considered
+    # once in the outlier detection and its volume is split between all of its samples.
+    regions = vdiagram.point_region[: traj_unique.shape[1]]  # Ignore corner points
+    counts_region = np.bincount(regions, weights=counts, minlength=len(volumes))
+    occupied = counts_region > 0
+    volumes[occupied] = _replace_outliers(volumes[occupied]) / counts_region[occupied]
 
     # Sort dcf values back into the original order (i.e. before calling unique)
-    dcf = np.reshape((dcf / counts)[inverse], traj_dim[1:])
+    dcf = np.reshape(volumes[regions][inverse], traj_dim[1:])
 
     return torch.tensor(dcf, dtype=torch.float32, device=traj.device)
